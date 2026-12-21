@@ -1,11 +1,15 @@
 import './ui/base.css';
 import './ui/start.css';
+import './ui/hud.css';
 import { View } from './core/renderer.js';
 import { AudioEngine } from './core/audio.js';
+import './core/sounds.js';
 import { Sky } from './world/sky.js';
 import { Festival } from './world/festival.js';
 import { Controller } from './player/controller.js';
 import { h } from './ui/dom.js';
+import { Play } from './play.js';
+import { LocalSession } from './net/local.js';
 
 const params = new URLSearchParams(location.search);
 
@@ -16,18 +20,15 @@ async function boot() {
   const sky = new Sky(view), festival = new Festival(view, sky), audio = new AudioEngine();
   const me = new Controller(view.camera, canvas);
   me.collide = (p) => festival.collide(p);
-  me.onStep = () => audio.play('step');
-  const cross = h('div.crosshair', { hidden: true });
+  let play = null;
+  const begin = () => { audio.start(); start.remove(); const session = new LocalSession(params.get('kant') ?? 'red'); play = new Play({ view, festival, me, audio, ui }, session); if (import.meta.env.DEV) window.__ttt.play = play; };
   const start = h('section.start', h('h1.logo', h('span.red', 'Truck'), h('span.vs', 'tegen'), h('span.blue', 'Truck')),
-    h('p.lead', 'De zon zakt, de band speelt en het plein loopt vol. Loop rond op het festival.'),
-    h('div', h('button.btn', { onclick: () => { audio.start(); me.lock(); } }, 'Het plein op')),
-    h('div.keys', h('span', h('kbd', 'W A S D'), 'lopen'), h('span', h('kbd', 'Muis'), 'kijken'), h('span', h('kbd', 'Shift'), 'rennen')));
-  ui.append(cross, start);
-  me.onLockChange = (on) => { me.enabled = on; start.hidden = on; start.style.display = on ? 'none' : ''; cross.hidden = !on; };
+    h('p.lead', 'Kook, reken af en verdien meer dan de truck aan de overkant.'), h('div', h('button.btn', { onclick: begin }, 'Naar je truck')));
+  ui.append(start);
   let last = performance.now(), time = 0;
   view.renderer.setAnimationLoop((now) => {
     const dt = Math.min((now - last) / 1000, 0.25); last = now; time += dt;
-    me.update(dt); festival.update(dt, time, me.pos); sky.update(dt, time);
+    play?.session.update?.(dt); me.update(dt); play?.update(dt, time); festival.update(dt, time, me.pos); sky.update(dt, time);
     audio.listener = { x: me.pos.x, z: me.pos.z, yaw: me.yaw };
     view.render(dt);
   });
