@@ -1,0 +1,31 @@
+@import '@fontsource/lilita-one/latin.css';
+@import '@fontsource-variable/nunito/index.css';
+
+:root {
+  --ink: #2b1730; --ink-2: #452848; --cream: #fff3dc; --cream-2: #f6dfb8; --line: #dfc096;
+  --rose: #d8432f; --blue: #2f6fd0; --teal: #0f7c73; --gold: #f5a623; --good: #2f8f4a;
+  --title: 'Lilita One', system-ui, sans-serif; --text: 'Nunito Variable', system-ui, sans-serif;
+  --r: 22px; --shadow: 0 18px 44px rgba(35, 10, 30, .42);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #2b1730; color: var(--ink); font: 700 17px/1.4 var(--text); user-select: none; -webkit-user-select: none; }
+#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; outline: none; }
+#ui { position: fixed; inset: 0; pointer-events: none; }
+#ui > * { pointer-events: none; }
+h1, h2, h3, p { margin: 0; }
+h1, h2, h3 { font-family: var(--title); font-weight: 400; line-height: 1.05; }
+svg { display: block; }
+
+.btn { pointer-events: auto; appearance: none; border: 0; cursor: pointer; font: 400 21px/1 var(--title); color: #fff; background: var(--rose); padding: 17px 28px 18px; border-radius: 17px; box-shadow: 0 6px 0 #9c2a1c, 0 14px 24px rgba(40, 10, 25, .28); transition: transform .12s, box-shadow .12s, filter .12s; display: inline-flex; align-items: center; justify-content: center; gap: 11px; }
+.btn:hover { filter: brightness(1.08); transform: translateY(-1px); }
+.btn:active { transform: translateY(5px); box-shadow: 0 1px 0 #9c2a1c; }
+.btn.teal { background: var(--teal); box-shadow: 0 6px 0 #085049, 0 14px 24px rgba(40, 10, 25, .28); }
+.btn.teal:active { box-shadow: 0 1px 0 #085049; }
+.btn.plain { background: var(--cream); color: var(--ink); box-shadow: 0 6px 0 var(--line), 0 14px 24px rgba(40, 10, 25, .2); }
+.btn.plain:active { box-shadow: 0 1px 0 var(--line); }
+.btn[disabled] { filter: grayscale(.75) opacity(.55); cursor: not-allowed; }
+:is(.btn, input, button):focus-visible { outline: 4px solid #ffd27a; outline-offset: 3px; }
+
+.crosshair { position: absolute; left: 50%; top: 50%; width: 9px; height: 9px; margin: -4.5px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 2px rgba(43, 23, 48, .55); transition: transform .12s, background .12s; }
+.crosshair.hot { transform: scale(1.9); background: var(--gold); }
+@media (prefers-reduced-motion: reduce) { * { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
