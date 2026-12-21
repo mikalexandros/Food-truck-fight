@@ -5,6 +5,7 @@ import * as THREE from 'three';
  *   raw(k)      het hele product (koelkast, hand, snijplank)
  *   pile(k, r)  een portie klaargemaakt (bakje, gerecht)
  *   half(k, b)  bovenste of onderste helft op de grill
+ *   cooked      kleurfactor [r,g,b] als het gaar is
  * Alle maten in meters rond de oorsprong, onderkant op y = 0.
  */
 const TAU = Math.PI * 2;
@@ -30,16 +31,19 @@ export default {
     pile: (k) => { for (let i = 0; i < 4; i++) k.cyl(i % 2 ? '#edc77e' : '#e4b865', 0.075, 0.075, 0.007, 0, 0.006 + i * 0.009, 0, { n: 16 }); },
   },
   rund: {
+    cooked: [0.3, 0.6, 0.3],
     raw: (k) => { steak(k, '#a8372f', '#f2cfc0', false); steak(k, '#b8433a', '#f2cfc0', true); },
     half: (k, b) => steak(k, b ? '#c85248' : '#b8433a', '#f2cfc0', b),
     pile: (k, r) => scatter(k, r, 9, (x, y, z, a) => k.box(r() < 0.5 ? '#6e3420' : '#8a4529', 0.042, 0.013, 0.015, x, y, z, { rot: [r() * 0.5, a, 0], r: 0.003 })),
   },
   kip: {
+    cooked: [0.6, 0.46, 0.2],
     raw: (k) => { chickenHalf(k, false); chickenHalf(k, true); },
     half: chickenHalf,
     pile: (k, r) => scatter(k, r, 9, (x, y, z, a) => k.box(r() < 0.5 ? '#e0a55c' : '#c9843f', 0.034, 0.016, 0.018, x, y, z, { rot: [r() * 0.4, a, 0], r: 0.005 })),
   },
   mais: {
+    cooked: [0.72, 0.45, 0.3],
     raw: (k) => { corn(k); for (const s of [-1, 0, 1]) k.sphere('#7fb04a', 0.034, -0.085, 0.03 + Math.abs(s) * -0.006, s * 0.02, { scale: [1.5, 0.45, 0.6], rot: [0, s * 0.4, 0.2] }); },
     half: (k, b) => corn(k, b),
     pile: (k, r) => scatter(k, r, 26, (x, y, z, a) => k.box(r() < 0.8 ? '#f9cb3a' : '#d9952a', 0.013, 0.012, 0.012, x, y, z, { rot: [a, a, 0], r: 0.004 })),

@@ -38,7 +38,7 @@ export class Station {
     for (let r = 0; r < 5; r++) {
       const g = new THREE.PlaneGeometry(F.cell * 3, 0.093), uv = g.attributes.uv;
       for (let i = 0; i < 4; i++) uv.setY(i, 1 - (r + (uv.getY(i) > 0.5 ? 0 : 1)) / 5);
-      const m = new THREE.Mesh(g, mat); m.position.set(F.x, F.y0 + r * F.step - 0.03, F.z + 0.287); this.root.add(m);
+      const m = new THREE.Mesh(g, mat); m.position.set(F.x, F.y0 + (4 - r) * F.step - 0.03, F.z + 0.287); this.root.add(m);
     }
     this.ings.forEach((id, i) => {
       const [x, z] = binPos(i), row2 = i >= 6;
@@ -56,7 +56,7 @@ export class Station {
     });
     this.fridgeTex.needsUpdate = true;
   }
-  cellPos(i) { const F = DIM.fridge; return [F.x + ((i % 3) - 1) * F.cell, F.y0 + Math.floor(i / 3) * F.step + 0.01, F.z + 0.06]; }
+  cellPos(i) { const F = DIM.fridge; return [F.x + ((i % 3) - 1) * F.cell, F.y0 + (4 - Math.floor(i / 3)) * F.step + 0.01, F.z + 0.13]; }
 
   /* ---------- geldlade ---------- */
   coinPos(i) { return i < 4 ? [-0.225 + i * 0.15, 0.085] : [-0.2 + (i - 4) * 0.2, -0.1]; }
@@ -64,7 +64,7 @@ export class Station {
     const drawer = this.root.userData.parts.drawer;
     COINS.forEach((v, i) => {
       const [x, z] = this.coinPos(i);
-      for (let j = 0; j < (v >= 500 ? 4 : 6); j++) { const m = moneyModel(v); m.position.set(-x, -0.018 + j * (v >= 500 ? 0.0025 : 0.0042), z); m.rotation.y = Math.PI + (v >= 500 ? Math.PI / 2 : j * 0.2); drawer.add(m); }
+      for (let j = 0; j < (v >= 500 ? 4 : 6); j++) { const m = moneyModel(v); m.position.set(-x, -0.018 + j * (v >= 500 ? 0.0032 : 0.0066), z); m.rotation.y = Math.PI + (v >= 500 ? Math.PI / 2 : j * 0.2); m.scale.setScalar(v >= 500 ? 1.45 : 1.6); drawer.add(m); }
     });
   }
 
@@ -91,7 +91,7 @@ export class Station {
     k.plates.forEach((pl, i) => this.put(`p${i}`, pl ? pl.ings.join() + pl.spoiled : null, () => dishModel(pl.ings, pl.spoiled), [DIM.plates.xs[i], COUNTER + 0.018, DIM.plates.z], Math.PI / 2));
     k.spots.forEach((it, i) => this.put(`s${i}`, it ? JSON.stringify(it) : null, () => itemModel(it), [DIM.spots.xs[i], COUNTER + 0.012, DIM.spots.z]));
     const b = k.board; this.put('board', b ? `${b.ing}:${b.t}:${b.chops}` : null, () => { if (b.cut) return itemModel(b); const g = new THREE.Group(), o = rawModel(b.ing), q = 1 - b.chops / CHOPS; o.scale.set(0.35 + 0.65 * q, 1, 1); o.position.x = 0.05 * (1 - q); g.add(o); if (b.chops) { const c = itemModel({ ...b, cut: true }); c.scale.setScalar(0.35 + (b.chops / CHOPS) * 0.55); c.position.x = -0.1; g.add(c); } return g; }, [DIM.board.x - 0.02, COUNTER + 0.037, DIM.board.z]);
-    for (let i = 0; i < 3; i++) { const c = this.customerAt(i); this.put(`cash${i}`, c?.st === 'pay' && c.cash.length ? c.id : null, () => { const g = new THREE.Group(); g.add(model((q) => q.box('#5a1f35', 0.26, 0.012, 0.2, 0, 0.004, 0))); const pile = moneyPile(c.cash); pile.position.y = 0.012; g.add(pile); return g; }, [SLOT_X[i], DIM.window.y0 + 0.018, 1.62], Math.PI); }
+    for (let i = 0; i < 3; i++) { const c = this.customerAt(i); this.put(`cash${i}`, c?.st === 'pay' && c.cash.length ? c.id : null, () => { const g = new THREE.Group(); g.add(model((q) => q.box('#5a1f35', 0.34, 0.012, 0.27, 0, 0.004, 0))); const pile = moneyPile(c.cash); pile.position.y = 0.012; pile.scale.setScalar(1.5); g.add(pile); return g; }, [SLOT_X[i], DIM.window.y0 + 0.018, 1.62], Math.PI); }
   }
   grillPos(i) { const G = DIM.grill; return [G.xs[i % 3], G.y, G.zs[Math.floor(i / 3)]]; }
   customerAt(slot) { for (const c of this.store?.c.values() ?? []) if (c.side === this.side && c.slot === slot && c.st !== 'leave') return c; return null; }
@@ -151,9 +151,9 @@ export class Station {
     else {
       this.products.forEach((id, i) => {
         const [x, y, z] = this.cellPos(i), n = p.stock[id] ?? 0, back = h && ((h.k === 'drink' && h.id === id) || (h.k === 'unit' && h.ing === id && !h.cut && !(h.cook[0] + h.cook[1])));
-        add(`f${id}`, [x, y + 0.13, z], [F.cell - 0.02, F.step - 0.05, 0.5], back ? `${name(id)} terugzetten` : h ? null : n ? `${name(id)} pakken` : `${name(id)} is op`, { a: 'take', id });
+        add(`f${id}`, [x, y + 0.08, z], [F.cell - 0.02, 0.24, 0.26], back ? `${name(id)} terugzetten` : h ? null : n ? `${name(id)} pakken` : `${name(id)} is op`, { a: 'take', id });
       });
-      add('door', [F.x - F.w / 2 - 0.02, 1.4, F.z + 0.88], [0.5, 1.95, 1.05], 'Koelkast sluiten', { a: 'fridge' });
+      add('door', [F.x - F.w / 2 - 0.06, 1.4, F.z + 0.9], [0.14, 1.95, 1.05], 'Koelkast sluiten', { a: 'fridge' });
       add('door2', [F.x, 2.38, F.z + 0.2], [F.w, 0.16, 0.3], 'Koelkast sluiten', { a: 'fridge' });
     }
     // snijplank

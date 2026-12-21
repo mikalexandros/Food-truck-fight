@@ -49,12 +49,13 @@ export function grillModel(id) {
   }
   return g;
 }
-const RAW = new THREE.Color(1, 1, 1), DONE = new THREE.Color(0.62, 0.36, 0.2), BURNT = new THREE.Color(0.09, 0.07, 0.07);
-/** Kleur een helft naar gaartijd. */
+const RAW = new THREE.Color(1, 1, 1), BURNT = new THREE.Color(0.07, 0.06, 0.06), CRUST = new THREE.Color(0.035, 0.018, 0.006), tint = new THREE.Color();
+/** Kleur een helft naar gaartijd: rauw, bruin gegrild, zwart. */
 export function cookColor(mat, t, def, id) {
-  const done = id === 'mais' ? new THREE.Color(0.85, 0.62, 0.38) : DONE;
-  if (t <= def.done) mat.color.copy(RAW).lerp(done, (t / def.done) ** 1.3);
-  else mat.color.copy(done).lerp(BURNT, Math.min(1, Math.max(0, (t - def.done) / (def.burn - def.done)) ** 2.2));
+  tint.fromArray(shapes[id].cooked);
+  const k = Math.min(1, t / def.done) ** 1.3, over = Math.min(1, Math.max(0, (t - def.done) / (def.burn - def.done))) ** 2.2;
+  mat.color.copy(RAW).lerp(tint, k).lerp(BURNT, over);
+  mat.emissive.copy(CRUST).multiplyScalar(k * (1 - over));
 }
 
 /** Gerecht: taco (met bodem) of kom, laag voor laag opgebouwd in de volgorde van de speler. */

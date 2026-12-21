@@ -37,7 +37,7 @@ export function shopPanel(ctx) {
   const total = Object.entries(cart).reduce((s, [id, n]) => s + prices[id] * n, 0), count = Object.values(cart).reduce((a, b) => a + b, 0);
   const set = (id, d) => { const have = p.stock[id] ?? 0, n = Math.max(0, Math.min(STOCK_MAX - have, (cart[id] ?? 0) + d)); if (n) cart[id] = n; else delete cart[id]; ctx.sound('click'); ctx.redraw(); };
   const PREP = { cut: 'snijden', grill: 'grillen', none: 'direct klaar' };
-  const card = (id, d, drink) => h(`article.good${cart[id] ? '.on' : ''}`, p.stock[id] ? h('span.stock', `${p.stock[id]} op voorraad`) : null, img(ctx.icons[id]), h('h3', d.name), h('div.p', euro(prices[id])), h('div.m', drink ? 'per beker' : `${d.portions} porties, ${PREP[d.prep]}`),
+  const card = (id, d, drink) => h(`article.ware${cart[id] ? '.on' : ''}`, p.stock[id] ? h('span.stock', `${p.stock[id]} op voorraad`) : null, img(ctx.icons[id]), h('h3', d.name), h('div.p', euro(prices[id])), h('div.m', drink ? 'per beker' : `${d.portions} porties, ${PREP[d.prep]}`),
     h('div.step', h('button', { 'aria-label': `Minder ${d.name}`, disabled: !cart[id], onclick: (e) => set(id, e.shiftKey ? -5 : -1) }, '−'), h('b', cart[id] ?? 0), h('button', { 'aria-label': `Meer ${d.name}`, disabled: (p.stock[id] ?? 0) + (cart[id] ?? 0) >= STOCK_MAX, onclick: (e) => set(id, e.shiftKey ? 5 : 1) }, '+')));
   return frame({ title: 'Mercado Directo', sub: 'Jouw online groothandel. Bestellingen liggen meteen in de koelkast.', right: [h('small', 'Jouw saldo'), euro(p.money)] },
     h('div.shop', h('div', h('h3.shelf-title', 'Ingrediënten'), h('div.goods', Object.entries(c.ingredients).map(([id, d]) => card(id, d))), h('h3.shelf-title', 'Drinken'), h('div.goods', Object.entries(c.drinks).map(([id, d]) => card(id, d, true)))),
@@ -69,7 +69,7 @@ export function menuPanel(ctx) {
                 h('button.btn.teal', { disabled: !valid, onclick: () => { const n = p.recipes.length; ctx.onMenu = () => { const list = ctx.session.store.p[side].recipes; const r = dr.id ? list.find((x) => x.id === dr.id) : list.length > n ? list.at(-1) : null; if (r) ctx.draft.recipe = { ...r, ings: [...r.ings], auto: false }; ctx.toast('Staat op het menu', 'good'); }; ctx.session.send({ a: 'recipe', id: dr.id, name: dr.name, ings: dr.ings, price: dr.price }); } }, saved ? 'Opslaan' : 'Op het menu'))))))),
     [h('span.note', 'Tip: snijd en gril alvast wat voor het eerste uur.'), h('button.btn.plain', { onclick: ctx.close }, 'De keuken in'), readyButton(ctx, 'Klaar voor de verkoop')]);
 }
-const fresh = () => ({ id: null, name: '', ings: [], price: 750, auto: true });
+const fresh = () => ({ id: null, name: '', ings: [], price: 850, auto: true });
 
 export function dayPanel(ctx) {
   const { store } = ctx.session, last = store.meta.day >= DAYS;

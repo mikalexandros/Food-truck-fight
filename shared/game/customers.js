@@ -64,10 +64,10 @@ export class Customers {
     let best = { why: 'leeg' }, reason = null;
     for (const r of p.recipes) {
       if (r.soldOut) continue;
-      const taste = tasteScore(c, r.ings, person), worth = (350 + 750 * taste) * person.budget;
+      const taste = tasteScore(c, r.ings, person), worth = (380 + 700 * taste) * person.budget;
       if (taste < 0.45) { reason ??= 'smaak'; continue; }
       if (r.price > worth) { reason = 'duur'; continue; }
-      const u = taste - 0.5 * (r.price / worth) - 0.07 * line + 0.07 * (p.rep - 3);
+      const u = taste - 0.65 * (r.price / worth) - 0.07 * line + 0.07 * (p.rep - 3);
       if (best.u == null || u > best.u) best = { u, r, side };
     }
     return best.u == null ? { why: reason ?? 'leeg' } : best;
@@ -88,7 +88,7 @@ export class Customers {
       drink = options.sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
     }
     c.plan = { dish: { id: r.id, name: r.name, ings: [...r.ings], price: r.price }, drink, total: r.price + (drink ? p.drinkPrices[drink] : 0), got: { dish: false, drink: !drink } };
-    c.side = side; c.st = 'queue'; c.wait = 75 * g.country.weather[g.day.weather].patience; c.until = g.now + c.wait; c.pos = -1;
+    c.side = side; c.st = 'queue'; c.wait = 90 * g.country.weather[g.day.weather].patience; c.until = g.now + c.wait; c.pos = -1;
     this.advance(side);
   }
 
@@ -101,7 +101,7 @@ export class Customers {
       c.slot = free; c.st = 'order';
       const time = this.go(c, [toWorld(side, SLOT_X[free], SLOT_Z)]);
       c.order = c.plan; c.arrive = g.now + time;
-      c.wait = (68 + (c.plan.drink ? 6 : 0)) * g.country.weather[g.day.weather].patience; c.until = c.arrive + c.wait;
+      c.wait = (88 + (c.plan.drink ? 6 : 0)) * g.country.weather[g.day.weather].patience; c.until = c.arrive + c.wait;
       g.emit('order', { side, id: c.id, name: c.plan.dish.name });
     }
     mine.filter((x) => x.st === 'queue').forEach((c, i) => { if (c.pos !== i && QUEUE_SPOTS[i]) { c.pos = i; this.go(c, [toWorld(side, ...QUEUE_SPOTS[i])]); } });

@@ -90,8 +90,8 @@ export function buildTruck(side) {
   const board = new THREE.Mesh(new THREE.PlaneGeometry(0.88, 1.34), new THREE.MeshStandardMaterial({ map: boardTex, roughness: 0.9 })); board.position.set(2.62, 0.95, 2.03).add(new THREE.Vector3(0, Math.sin(0.16), Math.cos(0.16)).multiplyScalar(0.024)).setZ(2.06); board.rotation.x = -0.16; g.add(board);
   g.add(model((k) => { k.at(2.62, 0.95, 2.0, [-0.16, 0, 0], () => k.box('#8a5535', 0.98, 1.46, 0.04, 0, 0, 0)); k.at(2.62, 0.72, 1.78, [0.2, 0, 0], () => k.box('#7a4630', 0.9, 1.5, 0.04, 0, 0, 0)); }));
 
-  const light = new THREE.PointLight(0xffc98a, 7, 6.5, 1.6); light.position.set(-0.4, 2.42, 0.15); g.add(light);
-  const out = new THREE.PointLight(0xffb060, 0, 7, 1.7); out.position.set(-0.4, 2.35, 2.2); g.add(out);
+  const light = new THREE.PointLight(0xffc98a, 4.6, 6.5, 1.5); light.position.set(-0.4, 2.42, 0.15); g.add(light);
+  const out = new THREE.PointLight(0xffb060, 0, 7, 1.7); out.position.set(-0.4, 2.3, 2.9); g.add(out);
 
   const parts = { hatch, door, drawer, lever, out, fridgeK: 0, hatchK: 0, tillK: 0 };
   g.userData = {
@@ -102,7 +102,7 @@ export function buildTruck(side) {
     animate(dt, { hatch: ho, fridge: fo, till: to }) {
       const k = (v, t, s) => v + (t - v) * Math.min(1, dt * s);
       parts.hatchK = k(parts.hatchK, ho ? 1 : 0, 4); parts.fridgeK = k(parts.fridgeK, fo ? 1 : 0, 7); parts.tillK = k(parts.tillK, to ? 1 : 0, 10);
-      hatch.rotation.x = -parts.hatchK * 1.78; lever.rotation.x = 0.4 - parts.hatchK * 1.1; door.rotation.y = -parts.fridgeK * 1.75; drawer.position.z = Ti.z - parts.tillK * 0.4; out.intensity = parts.hatchK * 9;
+      hatch.rotation.x = -parts.hatchK * 1.78; lever.rotation.x = 0.4 - parts.hatchK * 1.1; door.rotation.y = -parts.fridgeK * 1.75; drawer.position.z = Ti.z - parts.tillK * 0.4; out.intensity = parts.hatchK * 3.2;
     },
   };
   g.userData.drawTill(null);
@@ -123,7 +123,7 @@ function shell(k, T, W) {
   // sierlijsten
   for (const s of [-1, 1]) { k.box('#f5a623', w + 0.04, 0.05, 0.03, cx, W.y0 - 0.06, s * 1.515, { mat: 'gloss' }); k.box(T.dark, w + 0.04, 0.09, 0.03, cx, 0.44, s * 1.51, { mat: 'gloss' }); k.box(STEEL, w, 0.03, 0.03, cx, 2.6, s * 1.51, { mat: 'metal' }); }
   // raamkozijn en toonbank buiten
-  k.box(STEEL, W.x1 - W.x0 + 0.1, 0.035, 0.46, (W.x0 + W.x1) / 2, W.y0 - 0.005, 1.63, { mat: 'metal', r: 0.012 });
+  k.box(STEEL, W.x1 - W.x0 + 0.1, 0.035, 0.46, (W.x0 + W.x1) / 2, W.y0 - 0.005, 1.63, { mat: 'counter', r: 0.012 });
   for (let i = 0; i < 5; i++) k.box(T.dark, 0.04, 0.2, 0.26, W.x0 + 0.2 + i * 0.92, W.y0 - 0.12, 1.6, { rot: [-0.3, 0, 0] });
   for (const x of [W.x0, W.x1]) k.box(T.dark, 0.06, W.y1 - W.y0, 0.13, x, (W.y0 + W.y1) / 2, z);
   // potjes op de rand
@@ -174,12 +174,12 @@ function roof(k, T) {
 function halfDisc(r) { const s = new THREE.Shape(); s.absarc(0, 0, r, 0, Math.PI); return s; }
 
 function interior(k, T) {
-  const top = (x0, x1, z, d) => { k.box(STEEL, x1 - x0, 0.045, d, (x0 + x1) / 2, COUNTER - 0.022, z, { mat: 'metal', r: 0.008 }); };
+  const top = (x0, x1, z, d) => { k.box(STEEL, x1 - x0, 0.045, d, (x0 + x1) / 2, COUNTER - 0.022, z, { mat: 'counter', r: 0.008 }); };
   // vloer in dambord
   for (let i = 0; i < 17; i++) for (let j = 0; j < 9; j++) k.box((i + j) % 2 ? '#efdcbc' : '#c9705a', 0.298, 0.04, 0.298, -2.88 + i * 0.3, FLOOR - 0.02, -1.2 + j * 0.3, { r: 0 });
   // tegels achterwand
   for (let i = 0; i < 25; i++) for (let j = 0; j < 7; j++) k.box((i * 7 + j * 3) % 11 === 0 ? '#e8a030' : (i + j) % 2 ? '#fff5e2' : '#d8efe8', 0.148, 0.128, 0.015, -1.72 + i * 0.15, COUNTER + 0.09 + j * 0.13, -1.39, { r: 0.004, mat: 'gloss' });
-  k.box('#f3e2c4', 5, 0.03, 2.8, -0.5, 2.64, 0, { r: 0 }); k.box('#ffe2ad', 2.4, 0.025, 0.12, -0.5, 2.615, 0.05, { glow: 1.5, r: 0 });
+  k.box('#f3e2c4', 5, 0.03, 2.8, -0.5, 2.64, 0, { r: 0 }); k.box('#ffe2ad', 2.4, 0.025, 0.12, -0.5, 2.615, 0.05, { glow: 1.1, r: 0 });
   // werkbladen en kastjes
   top(-1.76, 0.68, -1.04, 0.7); k.box('#e9d3ae', 1.12, 0.86, 0.6, -1.2, FLOOR + 0.45, -1.07); k.box('#4b4452', 1.28, 0.86, 0.62, 0.0, FLOOR + 0.45, -1.06);
   for (let i = 0; i < 2; i++) { k.box('#d9b886', 0.5, 0.7, 0.02, -1.48 + i * 0.55, FLOOR + 0.45, -0.76); k.box(STEEL, 0.12, 0.02, 0.03, -1.48 + i * 0.55, FLOOR + 0.72, -0.74, { mat: 'metal' }); }

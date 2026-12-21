@@ -25,11 +25,11 @@ export default {
 
   ingredients: {
     tortilla: { name: 'Tortilla', article: 'tortilla', price: 120, portions: 6, prep: 'none', life: 260, taste: {}, color: '#edc77e' },
-    rund: { name: 'Rundvlees', article: 'rundvlees', price: 340, portions: 2, prep: 'grill', done: 8, burn: 17, life: 90, main: true, taste: { hartig: 3 }, color: '#a8372f' },
-    kip: { name: 'Kip', article: 'kip', price: 260, portions: 2, prep: 'grill', done: 7, burn: 15, life: 80, main: true, taste: { hartig: 2, romig: 0.5 }, color: '#f0b99a' },
-    mais: { name: 'Maïs', article: 'maïs', price: 130, portions: 2, prep: 'grill', done: 6, burn: 14, life: 170, main: true, taste: { zoet: 2.5, romig: 0.5 }, color: '#f7c531' },
+    rund: { name: 'Rundvlees', article: 'rundvlees', price: 420, portions: 3, prep: 'grill', done: 8, burn: 17, life: 90, main: true, taste: { hartig: 3 }, color: '#a8372f' },
+    kip: { name: 'Kip', article: 'kip', price: 330, portions: 3, prep: 'grill', done: 7, burn: 15, life: 80, main: true, taste: { hartig: 2, romig: 0.5 }, color: '#f0b99a' },
+    mais: { name: 'Maïs', article: 'maïs', price: 160, portions: 3, prep: 'grill', done: 6, burn: 14, life: 170, main: true, taste: { zoet: 2.5, romig: 0.5 }, color: '#f7c531' },
     bonen: { name: 'Zwarte bonen', article: 'bonen', price: 150, portions: 4, prep: 'none', life: 170, main: true, taste: { hartig: 1.5, romig: 1.5 }, color: '#4a2733' },
-    avocado: { name: 'Avocado', article: 'avocado', price: 180, portions: 2, prep: 'cut', life: 110, taste: { romig: 3, fris: 0.5 }, color: '#8fb84a' },
+    avocado: { name: 'Avocado', article: 'avocado', price: 220, portions: 3, prep: 'cut', life: 110, taste: { romig: 3, fris: 0.5 }, color: '#8fb84a' },
     tomaat: { name: 'Tomaat', article: 'tomaat', price: 90, portions: 3, prep: 'cut', life: 140, taste: { fris: 2, zoet: 1 }, color: '#df3f2e' },
     ui: { name: 'Rode ui', article: 'ui', price: 70, portions: 4, prep: 'cut', life: 200, taste: { pittig: 1, hartig: 0.5, zoet: 0.5 }, color: '#a83a72' },
     jalapeno: { name: 'Jalapeño', article: 'jalapeño', price: 110, portions: 4, prep: 'cut', life: 200, taste: { pittig: 3 }, color: '#3f8f3a' },
