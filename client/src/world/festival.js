@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { People, HAT } from './people.js';
 import { Crowd } from './crowd.js';
 import { buildGround, buildSkyline, buildStage, buildStall, buildProps, buildWheel, buildGarlands, guitar, trumpet } from './decor.js';
+import { parkVehicles } from './vehicles.js';
 import mexico from './themes/mexico.js';
 
 const THEMES = { mexico };
@@ -23,6 +24,8 @@ export class Festival {
       this.root.add(part);
       if (part.userData.update) this.updaters.push(part.userData.update);
     }
+    this.root.add(parkVehicles(theme.vehicles));
+    for (const v of theme.vehicles) if (v.solid) this.circles.push([v.x, v.z, v.solid]);
     [[-18.4, -7, 1.2], [-19.2, 0.4, 1.57], [-18, 7, 1.95], [18.4, -7, -1.2], [19.2, 0, -1.57], [18, 6.8, -1.95], [-10.2, 17.2, 2.6], [10.2, 17.2, -2.6]].forEach(([x, z, yaw], i) => {
       const s = buildStall(theme, i); s.position.set(x, 0, z); s.rotation.y = yaw; this.root.add(s); this.circles.push([x, z, 1.55]);
     });

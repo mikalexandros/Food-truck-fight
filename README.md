@@ -92,4 +92,4 @@ npm test
 
 ## Beeld en geluid
 
-Alle 3D-modellen, geluiden en muziek zijn voor dit spel in code gemaakt. Lettertypen: Lilita One en Nunito (SIL Open Font License).
+De geparkeerde auto's en de motor zijn CC0-modellen van [Kenney](https://www.kenney.nl). Alle andere 3D-modellen, geluiden en muziek zijn voor dit spel in code gemaakt. Lettertypen: Lilita One en Nunito (SIL Open Font License).
