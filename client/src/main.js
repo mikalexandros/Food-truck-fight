@@ -7,9 +7,8 @@ import './core/sounds.js';
 import { Sky } from './world/sky.js';
 import { Festival } from './world/festival.js';
 import { Controller } from './player/controller.js';
-import { h } from './ui/dom.js';
+import { startScreen } from './ui/start.js';
 import { Play } from './play.js';
-import { LocalSession } from './net/local.js';
 
 const params = new URLSearchParams(location.search);
 
@@ -17,14 +16,17 @@ async function boot() {
   await Promise.all([document.fonts.load('40px "Lilita One"'), document.fonts.load('700 20px "Nunito Variable"')]);
   const canvas = document.getElementById('view'), ui = document.getElementById('ui');
   const view = new View(canvas, params.get('q') ?? 'auto');
-  const sky = new Sky(view), festival = new Festival(view, sky), audio = new AudioEngine();
+  const sky = new Sky(view), festival = new Festival(view, sky, sessionStorage.getItem('ttt.country') ?? 'mexico'), audio = new AudioEngine();
   const me = new Controller(view.camera, canvas);
   me.collide = (p) => festival.collide(p);
+  // Browsers staan geluid pas toe na een klik of toets, ook na een herlaadbeurt.
+  for (const n of ['pointerdown', 'keydown']) document.addEventListener(n, () => audio.start());
+  if (import.meta.env.DEV) window.__ttt = { view, festival, me, audio, sky };
   let play = null;
-  const begin = () => { audio.start(); start.remove(); const session = new LocalSession(params.get('kant') ?? 'red'); play = new Play({ view, festival, me, audio, ui }, session); if (import.meta.env.DEV) window.__ttt.play = play; };
-  const start = h('section.start', h('h1.logo', h('span.red', 'Truck'), h('span.vs', 'tegen'), h('span.blue', 'Truck')),
-    h('p.lead', 'Kook, reken af en verdien meer dan de truck aan de overkant.'), h('div', h('button.btn', { onclick: begin }, 'Naar je truck')));
-  ui.append(start);
+  const enter = (session) => { start.root.remove(); play = new Play({ view, festival, me, audio, ui }, session); if (import.meta.env.DEV) window.__ttt.play = play; };
+  const start = startScreen({ code: params.get('kamer'), audio, enter });
+  ui.append(start.root);
+  if (import.meta.env.DEV && params.has('solo')) { const { LocalSession } = await import('./net/local.js'); enter(new LocalSession(params.get('solo') || 'red')); }
   let last = performance.now(), time = 0;
   view.renderer.setAnimationLoop((now) => {
     const dt = Math.min((now - last) / 1000, 0.25); last = now; time += dt;
@@ -32,6 +34,5 @@ async function boot() {
     audio.listener = { x: me.pos.x, z: me.pos.z, yaw: me.yaw };
     view.render(dt);
   });
-  if (import.meta.env.DEV) window.__ttt = { view, festival, me, audio, sky };
 }
 boot();

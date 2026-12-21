@@ -20,6 +20,18 @@ function flavours(country, values, want) {
   return h('div.fl', Object.entries(country.flavours).map(([f, d]) => [h('span', d.name), h('div.b', h('i', { style: { width: `${Math.min(100, ((values?.[f] ?? 0) / max) * 100)}%`, background: d.color } }), want && h('u', { style: { left: `${Math.min(100, ((want[f] ?? 0) / max) * 100)}%` }, title: 'Zo sterk willen bezoekers dit' }))]));
 }
 
+export function lobbyPanel(ctx) {
+  const { store, side, code } = ctx.session, url = `${location.origin}${location.pathname}?kamer=${code}`, full = SIDES.every((s) => store.p[s].joined);
+  const copy = async (e) => { const b = e.currentTarget; try { await navigator.clipboard.writeText(url); b.textContent = 'Gekopieerd!'; } catch { b.parentNode.querySelector('input').select(); b.textContent = 'Druk Ctrl+C'; } };
+  return frame({ title: full ? 'Jullie zijn compleet' : 'Nodig je rivaal uit', sub: full ? 'Klik allebei op klaar, dan begint dag 1.' : 'Stuur de link of geef de kamercode door.', right: [h('small', 'Kamercode'), h('span.code', code)], small: true, tone: 'rose' },
+    [!full && h('div.invite', h('input', { type: 'text', readonly: true, value: url, 'aria-label': 'Uitnodigingslink' }), h('button.btn.teal', { onclick: copy }, 'Kopieer link')),
+      h('div.result', SIDES.map((s) => { const p = store.p[s]; return h(`div.side.${s}`, h('h3', p.joined ? p.name : 'Nog leeg'), h('p', !p.joined ? 'Wacht op een speler…' : p.ready ? 'Is klaar' : s === side ? 'Dat ben jij' : 'Maakt zich klaar')); }))],
+    [h('span.note', 'Je begint met €500 en speelt 3 dagen.'), full ? readyButton(ctx, 'Ik ben klaar') : h('button.btn', { disabled: true }, 'Wacht op je rivaal')]);
+}
+
+/** Niet weg te klikken melding: tegenstander of verbinding weg, of het spel is gestopt. */
+export function noticePanel({ title, sub, action }) { return frame({ title, sub, small: true, tone: 'ink' }, h('div.muted', { style: { 'font-size': '18px' } }, action ? 'Je kunt meteen een nieuwe kamer maken.' : 'Het spel staat stil en gaat vanzelf verder.'), action && [h('button.btn', { onclick: action }, 'Naar het begin')]); }
+
 export function hintsPanel(ctx) {
   const { store } = ctx.session, d = store.day, c = ctx.country, w = c.weather[d.forecast];
   return frame({ title: `Dag ${store.meta.day}: bezoekers uit ${d.region}`, sub: 'Lees de hints. Je koopt zo meteen in voor vandaag.', right: [h('small', c.name), c.festival] },
@@ -91,5 +103,5 @@ export function pausePanel(ctx) {
   return frame({ title: ctx.pauseTitle ?? 'Klik om te spelen', sub: ctx.pauseSub ?? 'De muis bestuurt je blik. Het spel loopt door.', small: true, tone: 'ink' },
     [range('Geluid', ctx.audio.volume, 0, 1, 0.05, (v) => ctx.audio.setVolume(v)), range('Muissnelheid', ctx.me.sensitivity, 0.3, 2.5, 0.1, (v) => ctx.me.setSensitivity(v)),
       h('div.keys.dark', h('span', h('kbd', 'W A S D'), 'lopen'), h('span', h('kbd', 'Klik'), 'pakken en doen'), h('span', h('kbd', 'Rechts'), 'munt terugleggen'), h('span', h('kbd', 'Tab'), 'menukaart'), h('span', h('kbd', 'Esc'), 'muis vrij'))],
-    [h('button.btn', { onclick: () => ctx.me.lock() }, 'Verder spelen')]);
+    [ctx.session.leave && h('button.btn.plain', { style: { 'margin-right': 'auto' }, onclick: (e) => { const b = e.currentTarget; if (b.dataset.sure) { ctx.session.leave(); location.href = location.pathname; } else { b.dataset.sure = '1'; b.textContent = 'Zeker weten? Stop voor beiden'; } } }, 'Stoppen'), h('button.btn', { onclick: () => ctx.me.lock() }, 'Verder spelen')]);
 }

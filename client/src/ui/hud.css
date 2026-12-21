@@ -1,7 +1,8 @@
 .hud-top { position: absolute; z-index: 3; top: 14px; left: 0; right: 0; display: flex; justify-content: center; align-items: stretch; gap: 10px; }
 .score { min-width: 220px; display: flex; align-items: center; gap: 13px; color: #fff; padding: 9px 18px; border-radius: 18px; box-shadow: 0 5px 0 rgba(0, 0, 0, .28), 0 10px 22px rgba(35, 10, 30, .3); }
 .score.red { background: var(--rose); } .score.blue { background: var(--blue); flex-direction: row-reverse; text-align: right; }
-.score .who { font-size: 14px; opacity: .95; white-space: nowrap; max-width: 150px; overflow: hidden; text-overflow: ellipsis; }
+.score .who { font-size: 14px; opacity: .95; white-space: nowrap; max-width: 132px; overflow: hidden; text-overflow: ellipsis; }
+.score .line { display: flex; gap: 9px; align-items: center; } .score.blue .line { flex-direction: row-reverse; } .stars { display: flex; align-items: center; gap: 3px; font-size: 13px; }
 .score .money { font: 400 27px/1 var(--title); font-variant-numeric: tabular-nums; }
 .score .pt { margin-left: auto; font: 400 23px/1 var(--title); background: rgba(43, 23, 48, .34); border-radius: 12px; padding: 9px 13px; }
 .score.blue .pt { margin: 0 auto 0 0; }
@@ -70,3 +71,4 @@ input[type=text] { pointer-events: auto; font: 400 21px var(--title); color: var
 .keys.dark { color: var(--ink); margin-top: 20px; }
 @media (max-height: 800px) { .hud-top { top: 9px; } .score, .phase { padding-top: 5px; padding-bottom: 6px; } .phase .t, .score .money { font-size: 23px; } .phase .l, .score .who { font-size: 13px; line-height: 1.2; } .phase .n { font-size: 16px; } .shade { padding: 88px 18px 10px; } .pick button img { width: 44px; height: 44px; } .pick button { padding: 3px 3px 5px; } .builder { margin-top: 13px; } .builder .pic { min-height: 170px; } .fl { gap: 3px 12px; font-size: 15px; } .fl .b { height: 12px; } .price { margin-top: 9px; } .dish-card img { width: 50px; height: 50px; } .shelf-title { margin: 12px 0 7px; } .panel header h2 { font-size: 27px; } .panel header p { font-size: 15px; } .panel header { padding: 13px 26px 18px; } .panel .body { overscroll-behavior: contain; padding: 24px 26px 16px; } .panel footer { padding-bottom: 18px; } .ware img { width: 62px; height: 62px; }  .btn { padding: 13px 24px 14px; font-size: 19px; } }
 @media (max-width: 1020px) { .shop, .menu { grid-template-columns: 1fr; } .tickets { width: 236px; } .score { min-width: 150px; } }
+.code { letter-spacing: .12em; font-size: 34px; } .invite { display: flex; gap: 12px; margin-bottom: 18px; } .invite input { font: 700 16px var(--text); } .invite .btn { white-space: nowrap; }

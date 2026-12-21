@@ -12,7 +12,7 @@ const MOOD = { dicht: 'Is er iets open?', duur: 'Veel te duur!', smaak: 'Niks vo
 export class Hud {
   constructor(root, session, country, icons) {
     Object.assign(this, { session, country, icons });
-    const side = (s) => { const e = { who: h('div.who'), money: h('div.money'), pt: h('div.pt', { title: 'Gewonnen festivals' }), stars: h('span') }; e.root = h(`div.score.${s}`, h('div', e.who, e.money), h('span.ok', { html: ICON.check }), e.pt); return e; };
+    const side = (s) => { const e = { who: h('div.who'), money: h('div.money'), pt: h('div.pt', { title: 'Gewonnen festivals' }), stars: h('span.stars', { title: 'Reputatie' }) }; e.root = h(`div.score.${s}`, h('div', h('div.line', e.who, e.stars), e.money), h('span.ok', { html: ICON.check }), e.pt); return e; };
     this.score = { red: side('red'), blue: side('blue') };
     this.pName = h('div.n'); this.pLabel = h('div.l'); this.pTime = h('div.t'); this.pBox = h('div.phase', this.pLabel, this.pName, this.pTime);
     this.promptText = h('span'); this.barFill = h('i'); this.barMark = h('b'); this.bar = h('div.bar', this.barFill, this.barMark); this.prompt = h('div.prompt', { hidden: true }, this.promptText, this.bar);
@@ -25,7 +25,7 @@ export class Hud {
 
   refresh() {
     const { store, side } = this.session, m = store.meta;
-    for (const s of SIDES) { const p = store.p[s], e = this.score[s]; if (!p) continue; e.who.textContent = `${p.name || '…'}${s === side ? ' (jij)' : ''}`; e.money.textContent = euro(p.money); e.pt.textContent = p.points; e.root.classList.toggle('ready', p.ready); }
+    for (const s of SIDES) { const p = store.p[s], e = this.score[s]; if (!p) continue; e.who.textContent = `${p.name || '…'}${s === side ? ' (jij)' : ''}`; e.stars.innerHTML = ICON.star; e.stars.append(p.rep.toFixed(1).replace('.', ',')); e.money.textContent = euro(p.money); e.pt.textContent = p.points; e.root.classList.toggle('ready', p.ready); }
     this.pLabel.textContent = m.day ? `Dag ${m.day} van ${DAYS}` : 'Truck tegen Truck'; this.pName.textContent = PHASES[m.phase].name;
     this.#tickets(); this.#held();
   }

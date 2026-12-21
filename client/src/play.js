@@ -8,12 +8,12 @@ import { Smoke } from './truck/smoke.js';
 import { Hands } from './player/hands.js';
 import { Hud } from './ui/hud.js';
 import { useCountry, renderIcons, itemModel } from './food/models.js';
-import { hintsPanel, shopPanel, menuPanel, dayPanel, festivalPanel, pausePanel } from './ui/panels.js';
+import { hintsPanel, shopPanel, menuPanel, dayPanel, festivalPanel, pausePanel, lobbyPanel, noticePanel } from './ui/panels.js';
 import { randomLook, HAT } from './world/people.js';
 import { turnTo } from './world/crowd.js';
 import { makeRng } from './core/rng.js';
 
-const PANELS = { hints: hintsPanel, shop: shopPanel, prep: menuPanel, sell: menuPanel, dayend: dayPanel, festend: festivalPanel };
+const PANELS = { lobby: lobbyPanel, hints: hintsPanel, shop: shopPanel, prep: menuPanel, sell: menuPanel, dayend: dayPanel, festend: festivalPanel };
 const REACH = 2.75;
 
 /** Koppelt een sessie (spelstand) aan de 3D-wereld, de besturing en de UI. */
@@ -37,6 +37,7 @@ export class Play {
     this.panel = null; this.panelEl = null; this.draft = {};
     this.ctx = { session, country: this.country, icons: this.icons, audio, me, draft: this.draft, sound: (n) => audio.play(n), toast: (...a) => this.hud.toast(...a), redraw: () => this.renderPanel(), close: () => { this.panel = null; me.lock(); }, sponsorNote: (p) => (p.money < SPONSOR_MIN ? `Een sponsor vult dit saldo aan tot ${euro(SPONSOR_MIN)}.` : null) };
     session.on('change', (p) => this.changed(p)).on('event', (e) => this.event(e)).on('refuse', (t) => { this.ctx.onBought = this.ctx.onMenu = null; this.hud.toast(t, 'bad'); audio.play('nope'); });
+    session.on('room', () => this.room());
     this.handlers = [['mousedown', (e) => this.click(e)], ['keydown', (e) => this.key(e)], ['contextmenu', (e) => e.preventDefault()]];
     for (const [n, f] of this.handlers) document.addEventListener(n, f);
     this.spawn(); this.changed(null); this.phase = null; this.phaseChanged();
@@ -59,10 +60,21 @@ export class Play {
 
   phaseChanged() {
     const m = this.session.store.meta, first = this.phase !== m.phase; this.phase = m.phase; if (!first) return;
+    if (m.country !== this.country.id) { sessionStorage.setItem('ttt.country', m.country); location.reload(); return; } // nieuw land: wereld opnieuw opbouwen
     if (m.phase === 'hints') { this.draft.cart = {}; this.draft.recipe = null; }
     if (m.phase === 'sell') { this.panel = null; if (this.me.locked) return this.closePanel(false); Object.assign(this.ctx, { pauseTitle: 'De verkoop begint!', pauseSub: 'Open het luik en help je klanten.' }); return this.showPanel('pause'); }
     Object.assign(this.ctx, { pauseTitle: null, pauseSub: null });
     this.showPanel(PANELS[m.phase] ? 'phase' : null); this.me.unlock();
+  }
+
+  /** Verbinding of tegenstander weg: spel staat stil met een duidelijke melding. */
+  room() {
+    const s = this.session, os = other(s.side), playing = s.store.meta.phase !== 'lobby'; let n = null;
+    if (s.over) n = { title: 'Het spel is gestopt', sub: s.over, action: () => { location.href = location.pathname; } };
+    else if (!s.connected) n = { title: 'Verbinding kwijt', sub: 'We proberen opnieuw te verbinden…' };
+    else if (playing && !s.room.online[os]) n = { title: `Wachten op ${s.store.p[os].name}`, sub: `De verbinding viel weg. We houden de plek ${Math.round(s.room.hold / 60)} minuten vrij.` };
+    this.notice?.remove(); this.notice = null; if (!n) return;
+    this.me.unlock(); this.notice = noticePanel(n); this.notice.style.zIndex = 5; this.ui.append(this.notice);
   }
 
   /* ---------- panelen ---------- */

@@ -7,5 +7,5 @@ export default defineConfig({
   base: './',
   build: { outDir: '../dist', emptyOutDir: true, chunkSizeWarningLimit: 1200 },
   resolve: { alias: { '@shared': fileURLToPath(new URL('./shared', import.meta.url)) } },
-  server: { port: 5173, fs: { allow: ['..'] } },
+  server: { port: 5173, fs: { allow: ['..'] }, proxy: { '/ws': { target: 'ws://localhost:8787', ws: true } } },
 });

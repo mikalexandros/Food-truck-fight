@@ -10,7 +10,7 @@ const THEMES = { mexico };
 export class Festival {
   constructor(view, sky, countryId = 'mexico') {
     this.view = view; this.sky = sky;
-    const theme = (this.theme = THEMES[countryId]), scene = view.scene;
+    const theme = (this.theme = THEMES[countryId] ?? THEMES.mexico), scene = view.scene;
     this.updaters = [];
     this.root = new THREE.Group(); scene.add(this.root);
     /** @type {Array<[number,number,number]>} cirkels: x, z, straal */

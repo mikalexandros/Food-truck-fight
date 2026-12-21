@@ -1,0 +1,12 @@
+# Zet game en spelserver samen online via Render (New > Blueprint).
+services:
+  - type: web
+    name: truck-tegen-truck
+    runtime: node
+    plan: free
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
