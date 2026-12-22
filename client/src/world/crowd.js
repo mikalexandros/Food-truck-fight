@@ -3,12 +3,12 @@ import { randomLook, HAT } from './people.js';
 
 /** Looproutes: knooppunten met vrije rechte lijnen ertussen, om trucks en kramen heen. */
 const NODES = {
-  gate: [0, 18], south: [0, 11.5], sw: [-7, 8.4], se: [7, 8.4], mid: [0, 0], midS: [0, 5], midN: [0, -6],
+  kE: [2.9, -3], kW: [-2.9, -3], gate: [0, 18], south: [0, 11.5], sw: [-7, 8.4], se: [7, 8.4], mid: [0, 0], midS: [0, 5], midN: [0, -6],
   north: [0, -11], nw: [-7, -8.6], ne: [7, -8.6], w1: [-13, 8], w2: [-13.2, 0], w3: [-13, -8], e1: [13, 8], e2: [13.2, 0], e3: [13, -8],
   stL: [-9, -13.5], stR: [9, -13.5],
 };
 const LINKS = [
-  ['gate', 'south'], ['south', 'midS'], ['midS', 'mid'], ['mid', 'midN'], ['midN', 'north'],
+  ['gate', 'south'], ['south', 'midS'], ['midS', 'mid'], ['mid', 'kE'], ['kE', 'midN'], ['mid', 'kW'], ['kW', 'midN'], ['midN', 'north'],
   ['north', 'nw'], ['north', 'ne'], ['sw', 'w1'], ['se', 'e1'], ['w1', 'w2'], ['w2', 'w3'], ['e1', 'e2'], ['e2', 'e3'],
   ['w3', 'nw'], ['e3', 'ne'], ['w3', 'stL'], ['e3', 'stR'], ['stL', 'north'], ['stR', 'north'], ['sw', 'midS'], ['se', 'midS'], ['nw', 'midN'], ['ne', 'midN'],
 ];

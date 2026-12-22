@@ -2,6 +2,10 @@ import * as THREE from 'three';
 import { People, HAT } from './people.js';
 import { Crowd } from './crowd.js';
 import { buildGround, buildSkyline, buildStage, buildStall, buildProps, buildWheel, buildGarlands, guitar, trumpet } from './decor.js';
+import { parkVehicles } from './vehicles.js';
+import { ReviewBoard } from './reviewboard.js';
+import { Fireworks } from './fireworks.js';
+import { BOARD } from '@shared/layout.js';
 import mexico from './themes/mexico.js';
 
 const THEMES = { mexico };
@@ -10,7 +14,7 @@ const THEMES = { mexico };
 export class Festival {
   constructor(view, sky, countryId = 'mexico') {
     this.view = view; this.sky = sky;
-    const theme = (this.theme = THEMES[countryId]), scene = view.scene;
+    const theme = (this.theme = THEMES[countryId] ?? THEMES.mexico), scene = view.scene;
     this.updaters = [];
     this.root = new THREE.Group(); scene.add(this.root);
     /** @type {Array<[number,number,number]>} cirkels: x, z, straal */
@@ -23,9 +27,13 @@ export class Festival {
       this.root.add(part);
       if (part.userData.update) this.updaters.push(part.userData.update);
     }
+    this.root.add(parkVehicles(theme.vehicles));
+    for (const v of theme.vehicles) if (v.solid) this.circles.push([v.x, v.z, v.solid]);
     [[-18.4, -7, 1.2], [-19.2, 0.4, 1.57], [-18, 7, 1.95], [18.4, -7, -1.2], [19.2, 0, -1.57], [18, 6.8, -1.95], [-10.2, 17.2, 2.6], [10.2, 17.2, -2.6]].forEach(([x, z, yaw], i) => {
       const s = buildStall(theme, i); s.position.set(x, 0, z); s.rotation.y = yaw; this.root.add(s); this.circles.push([x, z, 1.55]);
     });
+    this.board = new ReviewBoard(theme); this.root.add(this.board.root); this.circles.push([BOARD.x, BOARD.z, 1.15]);
+    this.fireworks = new Fireworks(scene);
     this.people = new People(scene, 170);
     this.crowd = new Crowd(this.people, view.low ? { strollers: 26, dancers: 18, groups: 5 } : {});
     this.#band();
@@ -79,7 +87,7 @@ export class Festival {
     this.updaters.forEach((u) => u(t));
     this.crowd.update(dt, t, player);
     this.band.forEach(({ p, prop, i }) => { p.dance = i === 4 ? 0.75 : 0; p.up = i === 4 ? 0 : i === 1 || i === 2 ? 0.62 : 0.32; p.yaw = Math.sin(t * 1.4 + i * 2) * 0.2; if (prop) { prop.rotation.y = p.yaw; prop.position.x = p.x + Math.sin(p.yaw) * 0.26; } });
-    this.people.update(t);
+    this.people.update(t); this.fireworks.update(dt);
     const wet = this.weather === 'regen' ? 1 : 0;
     this.rainU.uAmount.value += (wet - this.rainU.uAmount.value) * Math.min(1, dt);
     this.rain.visible = this.rainU.uAmount.value > 0.02;
