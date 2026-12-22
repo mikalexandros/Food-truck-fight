@@ -1,4 +1,7 @@
 import { Session } from './session.js';
+import { PEER, peerSocket } from './peer.js';
+
+const connect = (hello) => (PEER ? peerSocket(hello) : new WebSocket(serverUrl()));
 
 /** Adres van de spelserver: instelbaar bij het bouwen (GitHub Pages), anders dezelfde host. */
 export function serverUrl() {
@@ -14,9 +17,9 @@ export function serverUrl() {
 export class OnlineSession extends Session {
   static open(hello, onStatus = () => {}) {
     return new Promise((resolve, reject) => {
-      const began = Date.now(); let slow = setTimeout(() => onStatus('De server wordt wakker. Dit duurt soms een minuut…'), 2500);
+      const began = Date.now(); let slow = setTimeout(() => onStatus(PEER ? 'Nog even geduld, we zoeken verbinding…' : 'De server wordt wakker. Dit duurt soms een minuut…'), 2500);
       const attempt = () => {
-        const ws = new WebSocket(serverUrl()); let settled = false, session = null;
+        const ws = connect(hello); let settled = false, session = null;
         ws.onopen = () => ws.send(JSON.stringify(hello));
         ws.onmessage = (e) => {
           const m = JSON.parse(e.data);
@@ -24,7 +27,7 @@ export class OnlineSession extends Session {
           else if (m.t === 'welcome') { session = new OnlineSession(m); session.bind(ws); }
           if (session && m.t !== 'welcome') { session.receive(m); if (m.t === 'state' && !settled) { settled = true; clearTimeout(slow); resolve(session); } }
         };
-        ws.onclose = () => { if (settled) return; if (Date.now() - began > 90000) { clearTimeout(slow); reject(new Error('De server is niet bereikbaar. Probeer het zo nog eens.')); } else setTimeout(attempt, 1500); };
+        ws.onclose = () => { if (settled) return; if (Date.now() - began > 90000) { clearTimeout(slow); reject(new Error(PEER ? 'Geen verbinding. Probeer het zo nog eens, of gebruik een ander netwerk.' : 'De server is niet bereikbaar. Probeer het zo nog eens.')); } else setTimeout(attempt, 1500); };
       };
       attempt();
     });
@@ -43,8 +46,8 @@ export class OnlineSession extends Session {
   retry(since) {
     if (this.over) return;
     if (Date.now() - since > 120000) return this.end('De verbinding met de server is weg.');
-    const ws = new WebSocket(serverUrl()); let ok = false;
-    ws.onopen = () => ws.send(JSON.stringify({ t: 'join', code: this.code, token: this.token }));
+    const hello = { t: 'join', code: this.code, token: this.token }, ws = connect(hello); let ok = false;
+    ws.onopen = () => ws.send(JSON.stringify(hello));
     ws.onmessage = (e) => { const m = JSON.parse(e.data); if (m.t === 'error') { ok = true; ws.onclose = null; ws.close(); this.end(m.m); } else if (m.t === 'welcome') { ok = true; if (m.side !== this.side) return this.end('Je plek is ingenomen.'); this.token = m.token; this.bind(ws); } else if (ok && !this.over) this.receive(m); };
     ws.onclose = () => { if (!ok) setTimeout(() => this.retry(since), 1200); };
   }

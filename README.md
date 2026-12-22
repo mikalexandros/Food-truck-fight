@@ -1,5 +1,7 @@
 # Truck tegen Truck
 
+**[Speel de game](https://mikalexandros.github.io/Food-truck-fight/)** (op een computer met muis)
+
 Een 3D-spel voor twee spelers in de browser. Jullie staan tegenover elkaar op een festivalplein, elk in je eigen foodtruck. Koop in, bedenk recepten, kook, reken af en houd na drie dagen de meeste winst over.
 
 ![Het festivalplein met beide trucks](docs/screenshots/fase-5-plein.png)
@@ -52,11 +54,25 @@ Open http://localhost:5173. Om alleen te testen: open twee browservensters, of g
 
 ## Online zetten
 
-GitHub Pages kan alleen bestanden tonen en geen Node.js draaien. De spelserver heeft dus een andere plek nodig. Dit project is ingericht voor [Render](https://render.com), dat een gratis webservice met WebSockets heeft.
+### GitHub Pages (zonder server of extra account)
 
-### Stap 1: game en server samen op Render
+De game staat gebouwd in de map `speel` en GitHub Pages publiceert die vanaf `main`. De browser van wie de kamer maakt draait de spelregels; de ander verbindt rechtstreeks (p2p, WebRTC). De gratis PeerJS-dienst brengt de twee browsers met elkaar in contact.
 
-Dit is genoeg om online te spelen.
+- Wie de kamer maakt, houdt het tabblad open en ververst niet. Anders stopt het spel. De ander mag wel verversen.
+- Op strenge netwerken (school, werk) kan een rechtstreekse verbinding geblokkeerd zijn.
+- De maker van de kamer heeft de hele spelstand in zijn browser. In beeld blijft het geld van de ander geheim, maar een handige speler zou het kunnen opzoeken.
+
+Na een wijziging in de code bouw je de map opnieuw en commit je hem mee:
+
+```bash
+npm run build:github
+```
+
+### Met een eigen server (optioneel)
+
+Voor een aparte spelserver is dit project ingericht voor [Render](https://render.com).
+
+#### Stap 1: game en server samen op Render
 
 1. Maak een account op [render.com](https://render.com) en log in met GitHub. Render kan om een betaalkaart vragen.
 2. Kies **New** en dan **Blueprint**, en selecteer deze repository. Render leest `render.yaml`.
@@ -69,7 +85,7 @@ Goed om te weten over het gratis pakket:
 - Tijdens het spelen blijft de server wakker.
 - Kamers staan in het geheugen. Bij een herstart of nieuwe versie stoppen lopende spellen.
 
-### Stap 2 (optioneel): de game op GitHub Pages
+#### Stap 2 (optioneel): GitHub Pages met deze server
 
 De game laadt dan direct, ook als de server nog slaapt.
 
@@ -86,7 +102,8 @@ Zonder `SERVER_URL` wordt de workflow overgeslagen.
 | `shared/game` | Alle spelregels, zonder 3D of netwerk: keuken, klanten, betalen, recepten |
 | `shared/countries` | Eén bestand per land: ingrediënten, smaken, prijzen, hints |
 | `shared/config.js` | Tijden, bedragen en grenzen |
-| `server` | Kamers en WebSockets. De server beslist over alles; browsers sturen alleen handelingen |
+| `shared/net` | Kamers, voor de server en voor p2p |
+| `server` | WebSockets. De server beslist over alles; browsers sturen alleen handelingen |
 | `client/src` | 3D-wereld, trucks, handen, geluid en schermen |
 | `tests` | Tests van regels, economie en server |
 

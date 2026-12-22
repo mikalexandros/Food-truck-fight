@@ -1,11 +1,14 @@
-import { randomBytes, randomInt } from 'node:crypto';
-import { Game } from '../shared/game/game.js';
-import { diff } from '../shared/game/sync.js';
-import { eventFor } from '../shared/game/privacy.js';
-import { SIDES, other } from '../shared/config.js';
+// Draait zowel in Node (server) als in de browser van de speler die de kamer maakt.
+import { Game } from '../game/game.js';
+import { diff } from '../game/sync.js';
+import { eventFor } from '../game/privacy.js';
+import { SIDES, other } from '../config.js';
 
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; // zonder I en O, die lijken op cijfers
-export const HOLD_MS = Number(process.env.HOLD_MS ?? 120000); // zo lang mag een speler wegvallen
+export const HOLD_MS = Number(globalThis.process?.env?.HOLD_MS ?? 120000); // zo lang mag een speler wegvallen
+
+const randomToken = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
+export const randomCode = () => Array.from(crypto.getRandomValues(new Uint32Array(4)), (n) => LETTERS[n % LETTERS.length]).join('');
 
 export const cleanName = (n) => (typeof n === 'string' ? n.replace(/[^\p{L}\p{N} '._-]/gu, '').trim().slice(0, 14) : '');
 
@@ -25,7 +28,7 @@ export class Room {
     if (!side) {
       side = SIDES.find((s) => !this.seats[s]) ?? (this.playing ? null : SIDES.find((s) => !this.seats[s].ws));
       if (!side) return 'Deze kamer is vol';
-      this.seats[side] = { token: randomBytes(16).toString('hex'), ws: null, left: 0 };
+      this.seats[side] = { token: randomToken(), ws: null, left: 0 };
       this.game.join(side, cleanName(name) || (side === 'red' ? 'Speler rood' : 'Speler blauw')); this.game.players[side].ready = false;
     }
     const seat = this.seats[side], old = seat.ws; seat.ws = ws; seat.left = 0; ws.seat = { room: this, side };
@@ -79,11 +82,26 @@ export const send = (ws, m) => { if (ws?.readyState === 1) ws.send(JSON.stringif
 
 export class Rooms {
   constructor(max = 300) { this.map = new Map(); this.max = max; }
-  create() {
+  create(fixed) {
     if (this.map.size >= this.max) return null;
-    let code; do code = Array.from({ length: 4 }, () => LETTERS[randomInt(LETTERS.length)]).join(''); while (this.map.has(code));
+    let code = fixed; if (!code) do code = randomCode(); while (this.map.has(code));
     const r = new Room(code); this.map.set(code, r); return r;
   }
   get(code) { return typeof code === 'string' ? this.map.get(code.toUpperCase()) : undefined; }
   tick(dt) { for (const [c, r] of this.map) { try { r.tick(dt); } catch (e) { console.error(`Kamer ${c} gestopt:`, e); r.close('Er ging iets mis in deze kamer.'); } if (r.closed) this.map.delete(c); } }
+}
+
+/** Verwerk één bericht van een speler; `ws` is een WebSocket of iets met dezelfde vorm. */
+export function handle(rooms, ws, raw) {
+  let m; try { m = JSON.parse(raw); } catch { return; }
+  if (!m || typeof m !== 'object') return;
+  if (m.t === 'ping') return send(ws, { t: 'pong' });
+  if (m.t === 'create' || m.t === 'join') {
+    if (ws.seat) return;
+    const room = m.t === 'create' ? rooms.create() : rooms.get(m.code);
+    if (!room) return send(ws, { t: 'error', m: m.t === 'create' ? 'De server is vol. Probeer het later nog eens.' : 'Deze kamer bestaat niet (meer).' });
+    const err = room.join(ws, m.name, typeof m.token === 'string' ? m.token : null); if (err) send(ws, { t: 'error', m: err });
+  } else if (ws.seat && m.t === 'act') ws.seat.room.act(ws.seat.side, m.a);
+  else if (ws.seat && m.t === 'pose') ws.seat.room.pose(ws.seat.side, m.p);
+  else if (ws.seat && m.t === 'leave') { const { room } = ws.seat; if (room.playing) room.close('De andere speler heeft het spel verlaten.'); else { room.leave(ws.seat.side, ws); ws.seat = null; } }
 }
