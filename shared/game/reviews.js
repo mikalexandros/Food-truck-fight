@@ -7,15 +7,16 @@ const LINES = {
   matig: ['Gaat wel, niet bijzonder.', 'Kon beter.', 'Mwah.'],
   slecht: ['Zonde van mijn geld.', 'Hier kom ik niet meer.'],
   wachten: ['Eindeloos gewacht en niks gekregen!'], wisselgeld: ['Ze gaven te weinig geld terug!'],
-  koud: ['Het was koud toen ik het kreeg.'], kwaliteit: ['Slordig gesneden of te lang gegrild.'],
+  koud: ['Het was koud toen ik het kreeg.'], kwaliteit: ['Slordig gesneden of te lang op het vuur.'],
   servet: ['Geen bakje! Alles droop op mijn schoen.'], traag: ['Lekker, maar wat duurde dat lang.'], fout: ['Eerst kreeg ik het verkeerde gerecht.'],
 };
 
 /** Rapportcijfer (1 tot 10) met uitleg, op basis van smaak, kookkunst, bakje, wachttijd en wisselgeld. */
-export function makeReview(rng, { failed, taste, dish, now, patience, short, wrong, kind }) {
+export function makeReview(rng, { failed, taste, dish, now, patience, short, wrong, kind, drink }) {
   if (failed) return { grade: failed === 'wisselgeld' ? 2 : 3, text: rng.pick(LINES[failed]) };
   const q = dishQuality(dish, now), pack = PACKS[dish.pack];
   let n = 3.3 + 2.8 * taste + 2 * q + 0.9 * patience + (pack ? pack.bonus : -1.4);
+  if (drink != null) n += 0.4 * drink; // een vers gemixt drankje erbij
   if (short) n -= 1.5;
   n -= wrong * 0.8;
   if (kind === 'gezellig') n += 0.4; if (kind === 'fijnproever') n -= 0.4;

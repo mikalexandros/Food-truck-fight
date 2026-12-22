@@ -1,5 +1,5 @@
 import { makeRng } from '../core/rng.js';
-import { randomLook, HAT } from './people.js';
+import { randomLook } from './people.js';
 
 /** Looproutes: knooppunten met vrije rechte lijnen ertussen, om trucks en kramen heen. */
 const NODES = {
@@ -32,7 +32,6 @@ export class Crowd {
       const p = people.add(randomLook(rng));
       p.x = rng.range(-6.4, 6.4); p.z = -15.3 + (i % 4) * 0.95 + rng.range(-0.25, 0.25); p.yaw = Math.PI + rng.range(-0.5, 0.5);
       p.dance = rng.range(0.45, 1); p.up = rng() < 0.35 ? 0.6 : 0;
-      if (p.hat === HAT.sombrero && i % 4 === 0) p.hat = HAT.none;
       this.standing.push({ p, yaw: p.yaw, dance: p.dance });
     }
     const spots = [[-11, 11.6], [11.2, 12], [-15.5, 4], [15.5, -4.2], [-15.4, -4.6], [15.6, 4.4], [4.6, 13.6], [-4.8, 14]];
@@ -40,7 +39,7 @@ export class Crowd {
       const n = rng.int(2, 4), [cx, cz] = spots[g], base = rng() * 6;
       for (let i = 0; i < n; i++) {
         const a = base + (i / n) * Math.PI * 2, p = people.add(randomLook(rng));
-        p.x = cx + Math.sin(a) * 0.62; p.z = cz + Math.cos(a) * 0.62; p.yaw = a + Math.PI;
+        p.x = cx + Math.sin(a) * 0.55; p.z = cz + Math.cos(a) * 0.55; p.yaw = a + Math.PI;
         this.standing.push({ p, yaw: p.yaw, talk: rng.range(0, 6) });
       }
     }
@@ -78,7 +77,7 @@ export class Crowd {
     }
     for (const s of this.standing) {
       if (s.dance) s.p.yaw = s.yaw + Math.sin(t * 1.3 + s.p.phase) * 0.35 * s.dance;
-      else { s.p.turn = Math.sin(t * 0.7 + s.talk) * 0.4; s.p.up = Math.max(0, Math.sin(t * 0.9 + s.talk * 3) - 0.72) * 1.1; }
+      else { s.p.turn = Math.sin(t * 0.7 + s.talk) * 0.4; s.p.up = Math.max(0, Math.sin(t * 0.9 + s.talk * 3) - 0.6) * 0.7; }
     }
   }
 }

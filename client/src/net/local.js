@@ -8,7 +8,7 @@ export class LocalSession extends Session {
   constructor(side = 'red') {
     super(side); this.sent = new Map(); this.speed = 1; const queue = (this.queue = []);
     this.game = new Game({ seed: 11, onEvent: (e) => queue.push(eventFor(side, e)) });
-    for (const s of ['red', 'blue']) this.game.join(s, s === side ? 'Jij' : 'Oefenrivaal');
+    for (const s of ['red', 'blue']) this.game.join(s, s === side ? 'Speler' : 'Oefenrivaal');
     this.game.startFestival(); this.flush(); this.bot = side === 'red' ? 'blue' : 'red';
   }
   send(a) { const err = this.game.act(this.side, a); if (err) this.fire('refuse', err); this.flush(); }
@@ -17,7 +17,9 @@ export class LocalSession extends Session {
   update(dt) {
     this.game.tick(dt * this.speed);
     const p = this.game.players, m = this.game.meta.phase;
-    if (m !== 'sell' && p[this.side].ready && !p[this.bot].ready) { if (m === 'prep' && !p[this.bot].recipes.length) this.game.act(this.bot, { a: 'recipe', ings: ['tortilla', 'bonen', 'kaas'], price: 700 }); this.game.act(this.bot, { a: 'ready' }); }
+    // De oefenrivaal zet één geldig gerecht op het menu en is klaar zodra jij klaar bent.
+    if (m === 'prep' && !p[this.bot].recipes.length) this.game.act(this.bot, { a: 'recipe', ings: ['tortilla', 'bonen', 'kaas'], price: 700 });
+    if (m !== 'sell' && p[this.side].ready && !p[this.bot].ready) this.game.act(this.bot, { a: 'ready' });
     this.flush();
   }
 }

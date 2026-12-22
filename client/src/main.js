@@ -1,6 +1,7 @@
 import './ui/base.css';
 import './ui/start.css';
 import './ui/hud.css';
+import './ui/panels.css';
 import { View } from './core/renderer.js';
 import { AudioEngine } from './core/audio.js';
 import './core/sounds.js';
@@ -14,10 +15,10 @@ import { Play } from './play.js';
 const params = new URLSearchParams(location.search);
 
 async function boot() {
-  await Promise.all([document.fonts.load('40px "Lilita One"'), document.fonts.load('700 20px "Nunito Variable"')]);
+  await Promise.all(['400', '600', '700'].map((w) => document.fonts.load(`${w} 16px "Inter Variable"`))).catch(() => {});
   const canvas = document.getElementById('view'), ui = document.getElementById('ui');
   const view = new View(canvas, params.get('q') ?? 'auto');
-  const sky = new Sky(view), festival = new Festival(view, sky, sessionStorage.getItem('ttt.country') ?? 'mexico'), audio = new AudioEngine();
+  const sky = new Sky(view), festival = new Festival(view, sky, sessionStorage.getItem('ttt.country') ?? 'streetfood'), audio = new AudioEngine();
   const me = new Controller(view.camera, canvas);
   me.collide = (p) => festival.collide(p);
   // Browsers staan geluid pas toe na een klik of toets, ook na een herlaadbeurt.
