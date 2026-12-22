@@ -22,4 +22,12 @@ addSounds({
   fridgeClose: (a, o) => { a.tone(o, { f: 120, to: 62, dur: 0.16, vol: 0.4 }); a.hiss(o, { f: 420, dur: 0.1, vol: 0.26 }); },
   hatch: (a, o) => { for (let i = 0; i < 6; i++) a.hiss(o, { f: 900 + i * 130, dur: 0.05, vol: 0.18, at: i * 0.08, q: 2 }); a.tone(o, { f: 105, to: 65, dur: 0.24, vol: 0.34, at: 0.5 }); },
   phase: (a, o) => { for (const [i, f] of [392, 523, 659, 784].entries()) a.tone(o, { f, dur: 0.42, type: 'triangle', vol: 0.15, at: i * 0.12 }); },
+  cookOn: (a, o) => { a.tone(o, { f: 300, to: 150, dur: 0.12, vol: 0.2 }); a.hiss(o, { f: 900, to: 2400, dur: 0.5, vol: 0.2, at: 0.05 }); for (let i = 0; i < 4; i++) a.tone(o, { f: r(380, 620), to: r(700, 900), dur: 0.05, vol: 0.05, at: 0.2 + i * 0.09 }); },
+  cooked: (a, o) => { a.hiss(o, { f: 1600, to: 600, dur: 0.3, vol: 0.2 }); a.tone(o, { f: 660, dur: 0.12, type: 'triangle', vol: 0.12, at: 0.12 }); a.tone(o, { f: 880, dur: 0.18, type: 'triangle', vol: 0.12, at: 0.22 }); },
+  ovenOn: (a, o) => { a.hiss(o, { f: 700, dur: 0.09, vol: 0.2 }); a.tone(o, { f: 140, to: 80, dur: 0.2, vol: 0.34, at: 0.1 }); a.hiss(o, { f: 300, to: 500, dur: 0.6, vol: 0.12, at: 0.2, type: 'lowpass' }); },
+  baked: (a, o) => { a.tone(o, { f: 120, to: 150, dur: 0.14, vol: 0.26 }); for (const at of [0.16, 0.3]) a.tone(o, { f: 1568, dur: 0.3, vol: 0.1, at }); },
+  mixAdd: (a, o) => { a.tone(o, { f: r(480, 560), to: 300, dur: 0.09, type: 'triangle', vol: 0.16 }); a.hiss(o, { f: 2600, dur: 0.06, vol: 0.1, at: 0.03 }); },
+  blend: (a, o) => { a.tone(o, { f: 120, to: 310, dur: 0.5, type: 'sawtooth', vol: 0.07 }); a.tone(o, { f: 310, to: 290, dur: 2.2, type: 'sawtooth', vol: 0.07, at: 0.5 }); a.hiss(o, { f: 1800, to: 2600, dur: 2.6, vol: 0.16, q: 0.6 }); a.tone(o, { f: 290, to: 90, dur: 0.35, type: 'sawtooth', vol: 0.06, at: 2.7 }); },
+  shake: (a, o) => { for (let i = 0; i < 14; i++) { a.hiss(o, { f: i % 2 ? 3400 : 2500, dur: 0.07, vol: 0.2, at: i * 0.2, q: 1.6 }); a.tone(o, { f: r(1800, 2600), dur: 0.04, vol: 0.03, at: i * 0.2 + 0.02 }); } },
+  pour: (a, o) => { a.hiss(o, { f: 700, to: 1700, dur: 0.75, vol: 0.2, q: 2.2 }); a.tone(o, { f: 420, to: 880, dur: 0.7, vol: 0.05 }); a.tone(o, { f: 1900, dur: 0.1, vol: 0.05, at: 0.78 }); },
 });

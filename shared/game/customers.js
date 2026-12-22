@@ -1,6 +1,7 @@
 import * as C from '../config.js';
 import { refuse } from './refuse.js';
-import { tasteScore, flavourOf } from './recipes.js';
+import { tasteScore, flavourOf, isBase, needsBake, sameSet, drinkAppeal, mixWorth, cocktailOf } from './recipes.js';
+import { bakeState, bakeQuality } from './kitchen.js';
 import { makeReview } from './reviews.js';
 import { choosePayment, sum } from './pay.js';
 import { SLOT_X, SLOT_Z, QUEUE_SPOTS, MENU_SPOT, BOARD, toWorld, onPath, pathTime } from '../layout.js';
@@ -33,7 +34,7 @@ export class Customers {
   close() { for (const c of this.list) this.post(c); this.list = []; this.spawnAt = Infinity; }
 
   /** Wat clients mogen zien; persoonlijke smaak en oordeel blijven geheim. */
-  view(c) { const { person, plan, seen, review, served, taste, ...v } = c; return v; }
+  view(c) { const { person, plan, seen, review, served, taste, drinkQ, ...v } = c; return v; }
 
   tick() {
     const g = this.g, w = g.country.weather[g.day.weather];
@@ -58,7 +59,7 @@ export class Customers {
     const { rng, region, country, day } = this.g, w = country.weather[day.weather], kind = rng.pick(KIND_LIST), K = KINDS[kind];
     const prefs = {};
     for (const f in country.flavours) prefs[f] = Math.max(0, (region.prefs[f] ?? 0) + (w.shift[f] ?? 0) + rng.range(-0.6, 0.6));
-    return { kind, prefs, loves: region.loves, hates: rng() < 0.75 ? region.hates : [], budget: rng.range(0.9, 1.15) * K.budget, patience: K.patience * w.patience, need: rng.range(0.7, 0.84) + K.picky, thirst: rng() < w.chance };
+    return { kind, prefs, loves: region.loves, hates: rng() < 0.75 ? region.hates : [], budget: rng.range(0.9, 1.15) * K.budget, patience: K.patience * w.patience, need: rng.range(0.63, 0.79) + K.picky, thirst: rng() < w.chance };
   }
 
   say(c, text) { c.say = text; c.sayAt = this.g.now; }
@@ -138,27 +139,46 @@ export class Customers {
   }
 
   join(c, { r, side, taste }) {
-    const g = this.g, p = g.players[side], d = g.country.drinks, { person } = c;
-    let drink = null;
-    if (person.thirst) {
-      // Bekers die al besteld zijn tellen niet mee, anders wacht iemand op iets dat op is.
-      const promised = (id) => this.list.filter((x) => x.side === side && x.plan?.drink === id && !x.plan.got.drink).length;
-      const options = Object.keys(d).filter((id) => p.stock[id] > promised(id) && p.drinkPrices[id] <= 420 * person.budget)
-        .map((id) => [id, Object.entries(d[id].taste).reduce((s, [f, v]) => s + v * (person.prefs[f] ?? 0), 0) - p.drinkPrices[id] / 60]);
-      drink = options.sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
-    }
+    const g = this.g, { person } = c;
+    const drink = person.thirst ? this.pickDrink(person, side) : null;
     // Soms een speciale wens: één ingrediënt weglaten, liefst iets wat deze persoon niet lust.
     let ings = [...r.ings], without = null;
     if (ings.length >= 4) {
-      const extra = ings.filter((i) => i !== g.country.base && !g.country.ingredients[i].main), hated = extra.find((i) => person.hates.includes(i));
+      const extra = ings.filter((i) => !isBase(g.country, i) && !g.country.ingredients[i].main), hated = extra.find((i) => person.hates.includes(i));
       without = hated ?? (extra.length && g.rng() < 0.16 ? g.rng.pick(extra) : null);
       if (without) ings = ings.filter((i) => i !== without);
     }
     c.taste = taste;
-    c.plan = { dish: { id: r.id, name: r.name, ings, without, price: r.price }, drink, total: r.price + (drink ? p.drinkPrices[drink] : 0), got: { dish: false, drink: !drink } };
+    c.plan = { dish: { id: r.id, name: r.name, ings, without, price: r.price }, drink, total: r.price + (drink ? drink.price : 0), got: { dish: false, drink: !drink } };
     c.side = side; c.st = 'queue'; c.wait = 90 * person.patience; c.until = g.now + c.wait; c.pos = -1;
     this.say(c, g.rng.pick(DELIGHT));
     this.advance(side);
+  }
+
+  /** Kan dit eigen drankrecept nu gemaakt worden (voorraad, of nog genoeg glazen in de blender/shaker)? */
+  canMix(side, r) {
+    const p = this.g.players[side], x = this.g.kitchens[side].mixers[r.m];
+    if (r.ings.every((i) => p.stock[i] > 0)) return true;
+    const promised = this.list.filter((c) => c.side === side && c.plan?.drink?.mix === r.id && !c.plan.got.drink).length;
+    return !!x && sameSet(x.ings, r.ings) && x.n > promised;
+  }
+
+  /** Drankje dat deze persoon het liefst wil: kant-en-klaar of van de eigen kaart. Geeft `null` als niets past. */
+  pickDrink(person, side) {
+    const g = this.g, c = g.country, p = g.players[side], options = [];
+    // Blikjes die al beloofd zijn tellen niet mee, anders wacht iemand op iets dat op is.
+    const promised = (id) => this.list.filter((x) => x.side === side && x.plan?.drink?.id === id && !x.plan.got.drink).length;
+    for (const [id, d] of Object.entries(c.drinks)) {
+      const price = p.drinkPrices[id];
+      if (p.stock[id] > promised(id) && price <= 420 * person.budget) options.push([{ id, name: d.name, price }, drinkAppeal(d.taste, person.prefs) - price / 60]);
+    }
+    for (const r of p.drinks) {
+      if (r.soldOut || r.price > mixWorth(c, r.ings, r.m) * person.budget || !this.canMix(side, r)) continue;
+      // Vers gemaakt is aantrekkelijker en mag meer kosten, zeker als het een bekend drankje is.
+      const u = 1.25 * drinkAppeal(flavourOf(c, r.ings), person.prefs) + (cocktailOf(c, r.ings, r.m) ? 5 : 3) - r.price / 110;
+      options.push([{ mix: r.id, name: r.name, price: r.price, ings: [...r.ings], m: r.m }, u]);
+    }
+    return options.sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
   }
 
   /** Schuif de rij door naar vrije loketplekken. */
@@ -170,7 +190,7 @@ export class Customers {
       c.slot = free; c.st = 'order';
       const time = this.go(c, [toWorld(side, SLOT_X[free], SLOT_Z)]);
       c.order = c.plan; c.arrive = g.now + time;
-      c.wait = (105 + (c.plan.drink ? 6 : 0)) * c.person.patience; c.until = c.arrive + c.wait;
+      c.wait = (105 + (c.plan.drink ? (c.plan.drink.mix ? 22 : 6) : 0) + (needsBake(g.country, c.plan.dish.ings) ? 14 : 0)) * c.person.patience; c.until = c.arrive + c.wait;
       g.emit('order', { side, id: c.id, name: c.plan.dish.name });
     }
     mine.filter((x) => x.st === 'queue').forEach((c, i) => { if (c.pos !== i && QUEUE_SPOTS[i]) { c.pos = i; this.go(c, [toWorld(side, ...QUEUE_SPOTS[i])]); } });
@@ -235,7 +255,7 @@ export class Customers {
     p.stats.served++; p.stats.overpaid += extra;
     g.emit('happy', { side, id: c.id, extra });
     if (!this.list.some((x) => x !== c && x.side === side && x.st === 'change')) g.kitchens[side].till = null;
-    c.review = { side, name: c.who.name, dish: c.order.dish.name, ...makeReview(g.rng, { taste: c.taste, ...c.served, short: c.short, wrong: c.wrong, kind: c.who.kind }) };
+    c.review = { side, name: c.who.name, dish: c.order.dish.name, ...makeReview(g.rng, { taste: c.taste, ...c.served, drink: c.drinkQ, short: c.short, wrong: c.wrong, kind: c.who.kind }) };
     this.detach(c, 'blij'); c.st = 'eat'; this.say(c, '♥');
     const s = side === 'red' ? -1 : 1;
     c.until = g.now + this.go(c, [[s * g.rng.range(2.8, 4), g.rng.range(-0.4, 5)]], 1.6) + g.rng.range(3, 5);
@@ -267,17 +287,20 @@ export const CUSTOMER_ACTIONS = {
     if (!h) refuse('Maak de bestelling klaar');
     if (h.k === 'drink') {
       if (o.got.drink) refuse(o.drink ? 'Die heeft al drinken' : 'Deze klant wil geen drinken');
-      if (h.id !== o.drink) refuse(`De klant wil ${g.country.drinks[o.drink].name}`);
-      o.got.drink = true;
+      const right = o.drink.mix != null ? Array.isArray(h.ings) && h.m === o.drink.m && sameSet(h.ings, o.drink.ings) : h.id === o.drink.id;
+      if (!right) refuse(`De klant wil ${o.drink.name}`);
+      o.got.drink = true; if (h.ings) c.drinkQ = h.q ?? 1;
     } else if (h.k === 'dish') {
       if (o.got.dish) refuse('Die heeft al eten');
-      const right = h.ings.length === o.dish.ings.length && o.dish.ings.every((i) => h.ings.includes(i));
-      if (h.spoiled || !right) {
-        c.until -= 8; c.wrong++; cs.say(c, h.spoiled ? 'Bah!' : 'Dit bestelde ik niet'); g.emit('reject', { side, id: c.id, spoiled: h.spoiled });
-        refuse(h.spoiled ? 'Bah, bedorven! Gooi dit gerecht weg' : 'Dit is niet wat de klant bestelde');
+      const right = sameSet(h.ings, o.dish.ings), bake = needsBake(g.country, h.ings) ? bakeState(h) : 'done';
+      if (h.spoiled || !right || bake !== 'done') {
+        const say = h.spoiled ? 'Bah!' : !right ? 'Dit bestelde ik niet' : bake === 'raw' ? 'Die is nog rauw!' : 'Die is verbrand!';
+        c.until -= 8; c.wrong++; cs.say(c, say); g.emit('reject', { side, id: c.id, spoiled: h.spoiled, raw: right && bake === 'raw', burnt: right && bake === 'burnt' });
+        refuse(h.spoiled ? 'Bah, bedorven! Gooi dit gerecht weg' : !right ? 'Dit is niet wat de klant bestelde' : bake === 'raw' ? 'Die is nog rauw! Zet hem eerst in de oven' : 'Die is verbrand! Gooi dit gerecht weg');
       }
-      o.got.dish = true; c.meal = { ings: h.ings, pack: h.pack ?? null };
-      c.served = { dish: { q: h.q, pack: h.pack, t: h.t }, now: g.now, patience: Math.max(0, Math.min(1, (c.until - g.now) / c.wait)) };
+      const q = h.baked != null ? Math.round((h.q ?? 1) * bakeQuality(h) * 100) / 100 : h.q;
+      o.got.dish = true; c.meal = { ings: h.ings, pack: h.pack ?? null, ...(h.baked != null ? { baked: h.baked } : {}) };
+      c.served = { dish: { q, pack: h.pack, t: h.t }, now: g.now, patience: Math.max(0, Math.min(1, (c.until - g.now) / c.wait)) };
     } else refuse('Dat wil de klant niet');
     k.held = null; g.emit('serve', { side, id: c.id });
     if (o.got.dish && o.got.drink) { c.st = 'pay'; c.cash = choosePayment(o.total, g.rng); c.wait = 60; c.until = g.now + 60; g.emit('cash', { side, id: c.id }); }

@@ -1,7 +1,7 @@
-import mexico from './mexico.js';
+import streetfood from './streetfood.js';
 
-/** Alle speelbare landen. Nieuw land? Maak een bestand zoals mexico.js en voeg het hier toe. */
-export const COUNTRIES = { mexico };
+/** Alle speelbare festivals. Nieuw festival? Maak een bestand zoals streetfood.js en voeg het hier toe. */
+export const COUNTRIES = { streetfood };
 
 /** Volgorde waarin festivals worden gespeeld; na de laatste begint de lijst opnieuw. */
-export const FESTIVAL_TOUR = ['mexico'];
+export const FESTIVAL_TOUR = ['streetfood'];

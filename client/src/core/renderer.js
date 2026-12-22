@@ -5,6 +5,7 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 
+/** Lichte kleurcorrectie na de tone mapping: een fractie contrast en een zacht vignet, verder niets. */
 const GradeShader = {
   uniforms: { tDiffuse: { value: null } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
@@ -12,23 +13,28 @@ const GradeShader = {
     uniform sampler2D tDiffuse; varying vec2 vUv;
     void main(){
       vec3 c = texture2D(tDiffuse, vUv).rgb;
-      float l = dot(c, vec3(.299,.587,.114));
-      c = mix(vec3(l), c, 1.10);                                   // iets meer kleur
-      c = mix(c, c * vec3(1.05,.99,.93), smoothstep(.35,1.,l));    // warme hooglichten
-      c = mix(c, c * vec3(.96,.97,1.07), 1. - smoothstep(0.,.4,l));// koele schaduwen
+      c = mix(c, c * c * (3. - 2. * c), .22);                      // zachte s-curve
+      float l = dot(c, vec3(.2126,.7152,.0722));
+      c = mix(vec3(l), c, 1.06);
       vec2 d = vUv - .5;
-      c *= 1. - dot(d,d) * .42;                                    // vignet
+      c *= 1. - dot(d,d) * .16;                                    // vignet
       gl_FragColor = vec4(c, 1.);
     }`,
 };
 
-/** Renderer met HDR-bloom, kleurcorrectie en automatische resolutieschaling. */
+/**
+ * Renderer met filmische tone mapping, zachte schaduwen, ingetogen bloom en automatische resolutieschaling.
+ * Kwaliteit (`?q=`): `low` = geen nabewerking, kleine schaduwkaart; `auto` = standaard; `high` = scherpere schaduwen, altijd volle resolutie.
+ */
 export class View {
   constructor(canvas, quality = 'auto') {
-    this.low = quality === 'low';
+    this.quality = ['low', 'high'].includes(quality) ? quality : 'auto';
+    this.low = this.quality === 'low'; this.high = this.quality === 'high';
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: this.low, powerPreference: 'high-performance' });
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.0;
+    // Neutral (Khronos PBR) houdt materiaalkleuren zuiver en rolt alleen de hooglichten af;
+    // ACES kleurde het plein te oranje en AgX maakte het vlak en grijs.
+    this.renderer.toneMapping = THREE.NeutralToneMapping;
+    this.renderer.toneMappingExposure = 0.96;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.scene = new THREE.Scene();
@@ -42,7 +48,8 @@ export class View {
       const target = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 });
       this.composer = new EffectComposer(this.renderer, target);
       this.composer.addPass(new RenderPass(this.scene, this.camera));
-      this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.42, 0.55, 1.0);
+      // Alleen echte lichtbronnen (lampjes, zon op chroom) komen boven de drempel uit.
+      this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.2, 0.5, 1.5);
       this.composer.addPass(this.bloom);
       this.composer.addPass(new OutputPass());
       this.composer.addPass(new ShaderPass(GradeShader));
@@ -62,7 +69,7 @@ export class View {
 
   /** Verlaag de resolutie als het apparaat het niet bijhoudt, verhoog hem weer als er ruimte is. */
   adapt(dt) {
-    if (this.low || dt > 0.25) return;
+    if (this.low || this.high || dt > 0.25) return;
     this.slow = dt > 1 / 42 ? this.slow + dt : Math.max(0, this.slow - dt * 0.5);
     this.fast = dt < 1 / 56 ? this.fast + dt : 0;
     if (this.slow > 2 && this.ratio > 0.7) { this.ratio = Math.max(0.7, this.ratio * 0.85); this.slow = 0; this.fast = 0; this.resize(); }

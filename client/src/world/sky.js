@@ -1,16 +1,25 @@
 import * as THREE from 'three';
 
-export const SUN_DIR = new THREE.Vector3(0.3, 0.36, 0.88).normalize();
+/** Namiddagzon, schuin van achter de ingang: lange maar niet overdreven schaduwen over het plein. */
+export const SUN_DIR = new THREE.Vector3(0.42, 0.62, 0.66).normalize();
 
-/** Gouden avondlucht met zon, wolken, zonlicht en omgevingsreflecties. */
+const mix = (a, b, k) => a + (b - a) * k;
+const _a = new THREE.Color(), _b = new THREE.Color();
+/** Kleur per weertype: helder → bewolkt (grey .6) → regen (grey 1), plus een warme zweem bij hitte. */
+function tone(out, clear, cloudy, rain, hot, grey, heat) {
+  out.set(clear).lerp(_a.set(hot), heat);
+  return grey < 0.6 ? out.lerp(_b.set(cloudy), grey / 0.6) : out.set(cloudy).lerp(_b.set(rain), (grey - 0.6) / 0.4);
+}
+
+/** Daglucht met zon, wolken en weer; levert ook het zonlicht, het hemellicht en de reflectiekaart. */
 export class Sky {
   constructor(view) {
-    this.scene = view.scene;
+    this.view = view; this.scene = view.scene;
     this.uniforms = {
       uSun: { value: SUN_DIR }, uTime: { value: 0 }, uGrey: { value: 0 }, uHeat: { value: 0 },
     };
     this.dome = new THREE.Mesh(
-      new THREE.SphereGeometry(300, 32, 20),
+      new THREE.SphereGeometry(300, 48, 24),
       new THREE.ShaderMaterial({
         side: THREE.BackSide, depthWrite: false, fog: false, uniforms: this.uniforms,
         vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
@@ -20,63 +29,90 @@ export class Sky {
           float n(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
             return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
           float fbm(vec2 p){ float a=.5,s=0.; for(int i=0;i<5;i++){ s+=a*n(p); p=p*2.03+7.1; a*=.5; } return s; }
+          float fbm3(vec2 p){ float a=.5,s=0.; for(int i=0;i<3;i++){ s+=a*n(p); p=p*2.03+7.1; a*=.5; } return s; }
           void main(){
             vec3 d = normalize(vP); float y = max(d.y, 0.);
             float s = max(dot(d, uSun), 0.);
-            float side = .5 + .5*dot(normalize(vec3(d.x,0.,d.z)), normalize(vec3(uSun.x,0.,uSun.z)));
-            vec3 horizon = mix(vec3(1.12,.60,.36), vec3(1.45,.84,.34), side);
-            vec3 mid = mix(vec3(.92,.50,.46), vec3(1.15,.72,.46), side);
-            vec3 top = vec3(.17,.27,.52);
-            vec3 c = mix(horizon, mid, smoothstep(0.,.20,y));
-            c = mix(c, top, smoothstep(.12,.78,y));
-            c += vec3(1.,.62,.28) * (pow(s,8.)*.32 + pow(s,60.)*.6);
-            c += vec3(1.,.85,.6) * smoothstep(.9988,.9994,s) * 7. * (1.-uGrey);
-            vec2 uv = d.xz/(d.y+.16)*1.25 + uTime*.004;
-            float cl = fbm(uv);
-            float cover = smoothstep(.50 - uGrey*.32, .80 - uGrey*.15, cl) * smoothstep(.02,.22,d.y);
-            float lit = fbm(uv + uSun.xz*.22);
-            vec3 cloud = mix(vec3(1.5,.98,.62), vec3(.86,.50,.50), smoothstep(.35,.75,lit));
-            c = mix(c, cloud, cover*.85);
-            vec3 g = mix(vec3(.62,.56,.56), vec3(.36,.37,.44), smoothstep(0.,.6,y)) + (cl-.5)*.16;
-            c = mix(c, g, uGrey*.78);
-            c = mix(c, c*vec3(1.12,1.,.86), uHeat);
+            // helder: diepblauw bovenin, licht en iets warmer naar de horizon
+            vec3 top = mix(vec3(.13,.31,.68), vec3(.26,.42,.70), uHeat);
+            vec3 hor = mix(vec3(.62,.78,.95), vec3(.92,.90,.84), uHeat);
+            vec3 c = mix(hor, top, pow(y, mix(.52, .38, uHeat)));
+            c += vec3(1.,.9,.72) * (pow(s,6.)*(.10 + .16*uHeat) + pow(s,48.)*.45) * (1.-uGrey);
+            c += vec3(1.,.95,.85) * smoothstep(.9990,.9996,s) * 14. * (1.-smoothstep(.2,.7,uGrey));
+            // stapelwolken: lichte bovenkant, grijsblauwe onderkant
+            vec2 uv = d.xz/(d.y+.12)*.9 + vec2(uTime*.0035, uTime*.0012);
+            float cl = fbm(uv), fine = fbm3(uv*3.1 + 4.) * 1.14;
+            float dens = cl + (fine-.5)*.22;
+            float cover = smoothstep(.56 - uGrey*.42, .74 - uGrey*.30, dens) * smoothstep(.0,.16,d.y);
+            float lit = smoothstep(.0,.3, dens - fbm3(uv + uSun.xz*.09) * 1.14);
+            vec3 cloud = mix(vec3(.50,.55,.64), vec3(1.08,1.05,1.0), lit*.75+.25);
+            cloud = mix(cloud, hor*1.05, (1.-smoothstep(.0,.32,d.y))*.6);
+            c = mix(c, cloud, cover*(.92 - .25*uHeat));
+            // bewolkt en regen: egaal wolkendek, donkerder bij regen
+            float deck = fbm3(uv*.7 + 11.) *.32 + fine*.08;
+            vec3 g = mix(vec3(.70,.73,.77), vec3(.34,.37,.42), smoothstep(.6,1.,uGrey)) * (.84 + deck);
+            g = mix(g*1.12, g, smoothstep(0.,.5,y));
+            c = mix(c, g, smoothstep(.15,.75,uGrey));
             gl_FragColor = vec4(c,1.);
             #include <tonemapping_fragment>
             #include <colorspace_fragment>
           }`,
       }),
     );
-    this.dome.frustumCulled = false;
+    this.dome.frustumCulled = false; this.dome.renderOrder = -10;
     this.scene.add(this.dome);
 
-    this.sun = new THREE.DirectionalLight(0xffb35c, 5.2);
-    this.sun.position.copy(SUN_DIR).multiplyScalar(60);
+    this.sun = new THREE.DirectionalLight(0xfff0dc, 3.4);
+    this.sun.position.copy(SUN_DIR).multiplyScalar(70);
     this.sun.castShadow = true;
-    const size = view.low ? 1024 : 4096;
+    const size = view.low ? 1536 : 4096;
     this.sun.shadow.mapSize.set(size, size);
-    Object.assign(this.sun.shadow.camera, { left: -27, right: 27, top: 27, bottom: -27, near: 10, far: 120 });
-    this.sun.shadow.bias = -0.0004;
-    this.sun.shadow.normalBias = 0.035;
-    this.sun.shadow.radius = 2.2;
-    this.hemi = new THREE.HemisphereLight(0xb9b4e6, 0xd08a50, 0.95);
+    // Net het plein: zo blijft de schaduw rond de trucks scherp genoeg.
+    Object.assign(this.sun.shadow.camera, { left: -25, right: 25, top: 25, bottom: -25, near: 20, far: 130 });
+    this.sun.shadow.bias = -0.0003;
+    this.sun.shadow.normalBias = 0.03;
+    this.sun.shadow.radius = view.low ? 1.5 : 2.4;
+    this.hemi = new THREE.HemisphereLight(0xcbdaf0, 0x8c8172, 0.8);
     this.scene.add(this.sun, this.sun.target, this.hemi);
-    this.scene.fog = new THREE.Fog(0xe9a67c, 38, 190);
+    this.scene.fog = new THREE.Fog(0xc5d6e8, 55, 260);
 
-    const pmrem = new THREE.PMREMGenerator(view.renderer);
-    const envScene = new THREE.Scene();
-    envScene.add(this.dome.clone());
-    const ground = new THREE.Mesh(new THREE.CircleGeometry(250, 24), new THREE.MeshBasicMaterial({ color: 0x8a5a40 }));
-    ground.rotation.x = -Math.PI / 2; ground.position.y = -6;
-    envScene.add(ground);
-    this.scene.environment = pmrem.fromScene(envScene, 0.03, 0.1, 400).texture;
-    this.scene.environmentIntensity = 0.42;
-    pmrem.dispose();
+    // Reflectiekaart: de lucht zelf plus een grondvlak, opnieuw gebakken als het weer omslaat.
+    this.pmrem = new THREE.PMREMGenerator(view.renderer);
+    this.envScene = new THREE.Scene();
+    const sky = new THREE.Mesh(this.dome.geometry, this.dome.material); sky.frustumCulled = false;
+    this.envGround = new THREE.Mesh(new THREE.CircleGeometry(280, 24), new THREE.MeshBasicMaterial({ color: 0x6e675e }));
+    this.envGround.rotation.x = -Math.PI / 2; this.envGround.position.y = -4;
+    this.envScene.add(sky, this.envGround);
 
     this.grey = 0; this.heat = 0;
     this.target = { grey: 0, heat: 0 };
+    this.#apply(); this.#bake();
   }
 
-  /** @param {{grey:number, heat:number}} mood weersinvloed, 0..1 */
+  #bake() {
+    const old = this.envTarget;
+    this.envTarget = this.pmrem.fromScene(this.envScene, 0.02, 0.1, 400);
+    this.scene.environment = this.envTarget.texture;
+    old?.dispose();
+    this.baked = [this.grey, this.heat];
+  }
+
+  #apply() {
+    const g = this.grey, h = this.heat, wet = Math.max(0, (g - 0.6) / 0.4), over = Math.min(1, g / 0.6);
+    // Zon: fel en warm bij hitte, diffuus achter het wolkendek, bijna weg bij regen.
+    tone(this.sun.color, 0xfff0dc, 0xe9eef5, 0xd5dde8, 0xffe9c4, g, h);
+    this.sun.intensity = mix(mix(3.4, 0.9, over), 0.3, wet) + h * 0.7;
+    tone(this.hemi.color, 0xcbdaf0, 0xdfe5ee, 0xb4bfcc, 0xd9dff0, g, h);
+    tone(this.hemi.groundColor, 0x8c8172, 0x86837f, 0x5d6066, 0x9a8a72, g, h);
+    this.hemi.intensity = mix(mix(0.8, 1.55, over), 1.0, wet);
+    this.scene.environmentIntensity = mix(mix(0.62, 0.8, over), 0.55, wet);
+    tone(this.scene.fog.color, 0xc5d6e8, 0xc3c8cf, 0x7d848d, 0xe6dfd0, g, h);
+    this.scene.fog.near = mix(mix(55, 40, over), 16, wet) - h * 15;
+    this.scene.fog.far = mix(mix(260, 210, over), 115, wet) - h * 60;
+    tone(this.envGround.material.color, 0x6e675e, 0x66635f, 0x3c3e42, 0x7a6f5e, g, h);
+  }
+
+  /** @param {{grey:number, heat:number}} mood weersinvloed, 0..1 (grey .6 = bewolkt, 1 = regen) */
   setMood(mood) { this.target = mood; }
 
   update(dt, t) {
@@ -86,8 +122,9 @@ export class Sky {
     this.uniforms.uTime.value = t;
     this.uniforms.uGrey.value = this.grey;
     this.uniforms.uHeat.value = this.heat;
-    this.sun.intensity = 5.2 * (1 - this.grey * 0.72) + this.heat * 0.5;
-    this.hemi.intensity = 0.95 + this.grey * 0.35;
-    this.scene.fog.color.setRGB(0.95, 0.46, 0.2).lerp(new THREE.Color(0.33, 0.3, 0.33), this.grey * 0.85);
+    this.#apply();
+    const settled = Math.abs(this.target.grey - this.grey) + Math.abs(this.target.heat - this.heat) < 0.01;
+    const drift = Math.abs(this.baked[0] - this.grey) + Math.abs(this.baked[1] - this.heat);
+    if (drift > 0.2 || (settled && drift > 0.005)) this.#bake();
   }
 }
