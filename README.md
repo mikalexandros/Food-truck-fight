@@ -34,6 +34,7 @@ Na drie dagen krijgt de speler met de meeste winst 1 punt. Je geld gaat mee naar
 | Rechtermuisknop | Munt terugleggen |
 | Tab | Groothandel of menukaart |
 | R | Klaar met voorbereiden |
+| M | Muziek aan of uit (of de knop linksboven) |
 | Esc | Pauzemenu en geluid (de klok loopt door) |
 
 Speel met een muis op een computer. Aanraakschermen worden niet ondersteund.

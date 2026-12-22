@@ -8,6 +8,7 @@ import { Sky } from './world/sky.js';
 import { Festival } from './world/festival.js';
 import { Controller } from './player/controller.js';
 import { startScreen } from './ui/start.js';
+import { musicButton } from './ui/music.js';
 import { Play } from './play.js';
 
 const params = new URLSearchParams(location.search);
@@ -25,7 +26,7 @@ async function boot() {
   let play = null;
   const enter = (session) => { start.root.remove(); play = new Play({ view, festival, me, audio, ui }, session); if (import.meta.env.DEV) window.__ttt.play = play; };
   const start = startScreen({ code: params.get('kamer'), audio, enter });
-  ui.append(start.root);
+  ui.append(start.root, musicButton(audio));
   if (import.meta.env.DEV && params.has('solo')) { const { LocalSession } = await import('./net/local.js'); enter(new LocalSession(params.get('solo') || 'red')); }
   let last = performance.now(), time = 0;
   view.renderer.setAnimationLoop((now) => {

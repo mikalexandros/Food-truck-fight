@@ -3,7 +3,7 @@
  * `play(naam, positie)` speelt een los effect, `loop(naam)` een doorlopend geluid met regelbaar volume.
  */
 export class AudioEngine {
-  constructor() { this.ctx = null; this.volume = Number(localStorage.getItem('ttt.volume') ?? 0.8); this.listener = { x: 0, z: 0, yaw: 0 }; this.loops = new Map(); }
+  constructor() { this.ctx = null; this.volume = Number(localStorage.getItem('ttt.volume') ?? 0.8); this.musicOn = localStorage.getItem('ttt.music') !== 'uit'; this.listener = { x: 0, z: 0, yaw: 0 }; this.loops = new Map(); }
 
   /** Moet na een klik van de speler gebeuren (browserregel). */
   start() {
@@ -23,6 +23,9 @@ export class AudioEngine {
   }
 
   setVolume(v) { this.volume = v; localStorage.setItem('ttt.volume', v); if (this.ctx) this.master.gain.setTargetAtTime(v, this.ctx.currentTime, 0.05); }
+
+  /** Alleen de muziek aan of uit; effecten en geroezemoes blijven. */
+  setMusic(on) { this.musicOn = on; localStorage.setItem('ttt.music', on ? 'aan' : 'uit'); this.music?.setOn(on); }
 
   noise(filterType, freq, q = 1) {
     const s = this.ctx.createBufferSource(); s.buffer = this.noiseBuf; s.loop = true; s.loopStart = Math.random();
@@ -100,15 +103,18 @@ const SOUNDS = {
   click: (a, o) => a.tone(o, { f: 620, to: 880, dur: 0.07, type: 'triangle', vol: 0.12 }),
 };
 
+const MUSIC_VOLUME = 0.34;
+
 /** Eindeloos mariachi-achtig thema: gitaar, bas en trompet, gepland per maat. */
 class Mariachi {
   constructor(a) {
-    this.a = a; this.bus = a.ctx.createGain(); this.bus.gain.value = 0.34;
+    this.a = a; this.bus = a.ctx.createGain(); this.bus.gain.value = a.musicOn ? MUSIC_VOLUME : 0;
     const lp = a.ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3400; this.bus.connect(lp).connect(a.master);
     this.lp = lp; this.next = a.ctx.currentTime + 0.4; this.bar = 0;
     this.plucks = new Map();
     this.timer = setInterval(() => this.schedule(), 400);
   }
+  setOn(on) { this.bus.gain.setTargetAtTime(on ? MUSIC_VOLUME : 0, this.a.ctx.currentTime, 0.05); }
   /** Karplus-Strong snaar, één keer berekend per toon. */
   pluck(m) {
     if (this.plucks.has(m)) return this.plucks.get(m);

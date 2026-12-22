@@ -29,3 +29,5 @@ svg { display: block; }
 .crosshair { position: absolute; left: 50%; top: 50%; width: 9px; height: 9px; margin: -4.5px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 2px rgba(43, 23, 48, .55); transition: transform .12s, background .12s; }
 .crosshair.hot { transform: scale(1.9); background: var(--gold); }
 @media (prefers-reduced-motion: reduce) { * { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+
+#ui > .music { position: absolute; z-index: 4; left: 20px; top: 14px; width: 48px; height: 48px; display: grid; place-items: center; pointer-events: auto; cursor: pointer; border: 0; border-radius: 15px; font-size: 25px; background: var(--ink); color: var(--cream); box-shadow: 0 4px 0 rgba(0, 0, 0, .28); }
