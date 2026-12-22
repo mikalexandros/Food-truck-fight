@@ -59,13 +59,24 @@ export function cookColor(mat, t, def, id) {
 }
 
 /** Gerecht: taco (met bodem) of kom, laag voor laag opgebouwd in de volgorde van de speler. */
-export function dishModel(ings, spoiled = false) {
-  const key = `dish:${ings.join(',')}:${spoiled}`;
+const TRAY = { karton: ['#fff0d6', '#d8432f'], palm: ['#b98a4e', '#8f6331'], luxe: ['#f7f3ea', '#2456b8'] };
+/** Bakje (of servet als `pack` null is) waar het eten in ligt. */
+function tray(k, pack) {
+  if (!pack) { k.box('#fbf6ec', 0.19, 0.003, 0.15, 0, 0.002, 0, { r: 0, rot: [0, 0.12, 0] }); k.box('#eee2cd', 0.15, 0.003, 0.15, 0, 0.005, 0, { r: 0, rot: [0, 0.8, 0] }); return; }
+  const [a, b] = TRAY[pack];
+  if (pack === 'luxe') { k.cyl(a, 0.112, 0.072, 0.02, 0, 0.011, 0, { n: 26, mat: 'gloss' }); k.torus(b, 0.11, 0.0055, 0, 0.022, 0, { rot: [Math.PI / 2, 0, 0], n: 6, n2: 30, mat: 'gloss' }); for (let i = 0; i < 12; i++) { const t = (i / 12) * 6.283; k.sphere(i % 2 ? '#f0a52e' : b, 0.008, Math.cos(t) * 0.097, 0.0215, Math.sin(t) * 0.097, { n: 6, n2: 4, scale: [1, 0.3, 1], mat: 'gloss' }); } return; }
+  k.box(a, 0.2, 0.008, 0.14, 0, 0.004, 0, { r: 0.003 });
+  for (const s of [-1, 1]) { k.box(b, 0.2, 0.024, 0.006, 0, 0.014, s * 0.07, { r: 0.002, rot: [s * 0.35, 0, 0] }); k.box(pack === 'palm' ? b : a, 0.006, 0.024, 0.14, s * 0.1, 0.014, 0, { r: 0.002, rot: [0, 0, -s * 0.35] }); }
+  if (pack === 'palm') for (let i = 0; i < 6; i++) k.box('#a3763c', 0.19, 0.002, 0.003, 0, 0.009, -0.055 + i * 0.022, { r: 0 });
+}
+export const packModel = (id) => cached(`pack:${id}`, (k) => tray(k, id));
+
+export function dishModel(ings, spoiled = false, pack = 'karton') {
+  if (!ings.length) return packModel(pack);
+  const key = `dish:${ings.join(',')}:${spoiled}:${pack}`;
   return cached(key, (k) => {
     const r = makeRng(3), base = country.base, rest = ings.filter((i) => i !== base);
-    // papieren bakje
-    k.box('#fff0d6', 0.2, 0.008, 0.14, 0, 0.004, 0, { r: 0.003 });
-    for (const s of [-1, 1]) { k.box('#d8432f', 0.2, 0.024, 0.006, 0, 0.014, s * 0.07, { r: 0.002, rot: [s * 0.35, 0, 0] }); k.box('#fff0d6', 0.006, 0.024, 0.14, s * 0.1, 0.014, 0, { r: 0.002, rot: [0, 0, -s * 0.35] }); }
+    tray(k, pack);
     if (ings.includes(base)) {
       k.at(0, 0.052, 0, () => {
         // gevouwen tortilla: twee halve cirkels die onderaan samenkomen
@@ -75,7 +86,7 @@ export function dishModel(ings, spoiled = false) {
         rest.forEach((id, i) => { for (const x of [-0.036, 0.004, 0.042]) k.at(x + (i % 2) * 0.008, -0.008 + i * 0.013, (i % 2 ? 1 : -1) * 0.004, [0, r() * 6, 0], () => shapes[id].pile(k, r), [0.52, 0.8, 0.52]); });
       });
     } else {
-      k.cyl('#0f8c80', 0.075, 0.046, 0.05, 0, 0.033, 0, { n: 18, mat: 'gloss' }); k.torus('#fff0d6', 0.074, 0.004, 0, 0.058, 0, { rot: [Math.PI / 2, 0, 0], n: 5, n2: 20 }); k.cyl('#f0dcb0', 0.068, 0.068, 0.004, 0, 0.055, 0, { n: 16 });
+      k.cyl(pack === 'luxe' ? '#2456b8' : pack === 'palm' ? '#a3763c' : '#0f8c80', 0.075, 0.046, 0.05, 0, 0.033, 0, { n: 18, mat: 'gloss' }); k.torus('#fff0d6', 0.074, 0.004, 0, 0.058, 0, { rot: [Math.PI / 2, 0, 0], n: 5, n2: 20 }); k.cyl('#f0dcb0', 0.068, 0.068, 0.004, 0, 0.055, 0, { n: 16 });
       rest.forEach((id, i) => { const a = (i / Math.max(rest.length, 3)) * 6.283; k.at(Math.cos(a) * 0.034, 0.056, Math.sin(a) * 0.034, [0, r() * 6, 0], () => shapes[id].pile(k, r), 0.72); });
     }
     if (spoiled) for (let i = 0; i < 9; i++) k.rock(i % 2 ? '#7b8f3a' : '#5a6b2a', 0.011, (r() - 0.5) * 0.12, 0.075 + r() * 0.02, (r() - 0.5) * 0.06);
@@ -124,7 +135,8 @@ export function itemModel(h) {
   }
   if (h.k === 'portion') return pileModel(h.ing);
   if (h.k === 'batch') return cached(`batch:${h.ing}`, (k) => { const r = makeRng(9); k.at(0, 0, 0, () => shapes[h.ing].pile(k, r), 1.3); for (let i = 0; i < 8; i++) k.rock('#6b7a30', 0.013, (r() - 0.5) * 0.09, 0.035, (r() - 0.5) * 0.09); });
-  if (h.k === 'dish') return dishModel(h.ings, h.spoiled);
+  if (h.k === 'dish') return dishModel(h.ings, h.spoiled, h.pack ?? null);
+  if (h.k === 'pack') return packModel(h.id);
   if (h.k === 'drink') return drinkModel(h.id);
   return moneyPile(h.coins);
 }
@@ -143,8 +155,8 @@ export function renderIcons(c) {
   };
   for (const id in c.ingredients) icons[id] = shot(rawModel(id));
   for (const id in c.drinks) icons[id] = shot(drinkModel(id));
-  icons.dish = (ings) => (icons[`d:${ings.join()}`] ??= shotLater(ings));
-  const shotLater = (ings) => shot(dishModel(ings));
+  for (const id of Object.keys(TRAY)) icons[id] = shot(packModel(id));
+  icons.dish = (ings, pack = 'karton') => (icons[`d:${ings.join()}:${pack}`] ??= shot(dishModel(ings, false, pack)));
   return icons;
 }
 export { Kit };

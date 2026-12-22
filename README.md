@@ -12,6 +12,16 @@ Een 3D-spel voor twee spelers in de browser. Jullie staan tegenover elkaar op ee
 4. **Voorbereiden**: stel recepten samen, kies prijzen en snijd en gril alvast.
 5. **Verkopen**: open het luik, bouw de bestellingen, neem het geld aan en geef zelf wisselgeld.
 
+### Klanten en cijfers
+
+- Bezoekers lezen eerst de menuborden en bestellen alleen als ze iets echt lekker vinden. In hun tekstballon zie je wat ze missen.
+- Na het eten geven ze een cijfer van 1 tot 10 op de **recensiezuil** midden op het plein. Goede cijfers trekken klanten; bij een 9 of 10 krijg je fooi.
+- Het cijfer hangt af van smaak, kookkwaliteit, bakje, wachttijd en wisselgeld.
+- **Snijden**: klik als het streepje in het groene vlak staat. **Grillen**: draai om en haal eraf in het groene vlak.
+- **Bakjes** koop je bij de groothandel en pak je uit het rek achter je. Zet ze op een onderlegger en bouw het gerecht erin. Zonder bakje krijgt de klant een servet, en dat kost punten.
+- Je menu heeft plek voor 6 gerechten. Het receptenboek toont alle klassiekers.
+- Geld, omzet en winst van je tegenstander blijven geheim; de server stuurt ze niet mee.
+
 Na drie dagen krijgt de speler met de meeste winst 1 punt. Je geld gaat mee naar het volgende festival. Wie minder dan €300 heeft, wordt door een sponsor aangevuld tot €300.
 
 | Besturing | |

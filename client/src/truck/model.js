@@ -15,6 +15,7 @@ export const DIM = {
   board: { x: -1.22, z: -1.03 },
   grill: { x: -0.05, z: -1.03, xs: [-0.42, -0.05, 0.32], zs: [-1.19, -0.9], y: COUNTER + 0.045 },
   trash: { x: 0.95, z: -1.02 },
+  packs: { xs: [1.36, 1.6, 1.84], y: FLOOR + 0.93, z: -1.08 },
   tablet: { x: 1.93, y: 1.82, z: -0.3 },
   lever: { x: 1.76, y: 1.92, z: 1.34 },
   till: { x: 1.38, z: 1.1 },
@@ -200,7 +201,9 @@ function interior(k, T) {
   // plank met kruiden
   k.box('#a9683f', 0.98, 0.035, 0.2, -1.2, 2.13, -1.27); for (let i = 0; i < 8; i++) { const c = ['#d8342f', '#e8a030', '#3f8f3a', '#8a4a26'][i % 4]; k.cyl(c, 0.034, 0.034, 0.09, -1.6 + i * 0.115, 2.195, -1.27, { n: 9, mat: 'gloss' }); k.cyl(CREAM, 0.03, 0.036, 0.025, -1.6 + i * 0.115, 2.25, -1.27, { n: 9 }); }
   // messenrek, kratten en slinger
-  k.box('#7a4630', 0.42, 0.05, 0.02, -1.22, 1.86, -1.375); k.box('#a9683f', 0.52, 0.34, 0.42, 1.62, FLOOR + 0.17, -1.12); k.box('#b87243', 0.48, 0.3, 0.4, 1.64, FLOOR + 0.5, -1.13, { rot: [0, 0.1, 0] }); for (let i = 0; i < 6; i++) k.rock(['#f5a623', '#e8a030'][i % 2], 0.075, 1.5 + (i % 3) * 0.13, FLOOR + 0.68, -1.22 + Math.floor(i / 3) * 0.16, { detail: 1 });
+  k.box('#7a4630', 0.42, 0.05, 0.02, -1.22, 1.86, -1.375); // bakjesrek
+  const P = DIM.packs; k.box('#a9683f', 0.76, 0.04, 0.44, 1.6, P.y - 0.02, P.z); for (const s of [-1, 1]) k.box('#7a4630', 0.04, P.y - FLOOR, 0.42, 1.6 + s * 0.35, (P.y + FLOOR) / 2, P.z); k.box('#b87243', 0.7, 0.03, 0.4, 1.6, FLOOR + 0.42, P.z);
+  for (let i = 0; i < 6; i++) k.rock(['#f5a623', '#e8a030'][i % 2], 0.075, 1.42 + (i % 3) * 0.17, FLOOR + 0.51, P.z - 0.08 + Math.floor(i / 3) * 0.17, { detail: 1 });
   const D = DIM.tablet; k.box(DARK, 0.035, 0.56, 0.8, D.x, D.y, D.z, { r: 0.02 });
   k.box(T.dark, 0.05, 0.26, 0.07, DIM.lever.x, DIM.lever.y, 1.38);
   // onderleggers voor gerechten en vrije plekken
@@ -226,12 +229,13 @@ function backArt(T) {
 }
 function drawMenu(c, T, player, country) {
   const w = 420, h = 640; c.fillStyle = '#2f2a33'; c.fillRect(0, 0, w, h); c.fillStyle = T.main; c.fillRect(0, 0, w, 92); c.fillStyle = CREAM; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '54px "Lilita One"'; c.fillText('Menú', w / 2, 50); c.textAlign = 'left';
-  let y = 148;
-  for (const r of player?.recipes ?? []) { c.globalAlpha = r.soldOut ? 0.4 : 1; c.font = '32px "Lilita One"'; c.fillStyle = '#ffd27a'; c.fillText(r.name, 26, y, 368); c.font = '40px "Lilita One"'; c.fillStyle = CREAM; c.fillText(r.soldOut ? 'uitverkocht' : euro(r.price), 26, y + 44); y += 108; c.globalAlpha = 1; }
+  let y = 148; const many = (player?.recipes?.length ?? 0) > 3;
+  for (const r of player?.recipes ?? []) { c.globalAlpha = r.soldOut ? 0.4 : 1; if (many) { c.font = '27px "Lilita One"'; c.fillStyle = '#ffd27a'; c.fillText(r.name, 24, y - 14, 262); c.textAlign = 'right'; c.fillStyle = CREAM; c.fillText(r.soldOut ? 'op' : euro(r.price), 396, y - 14); c.textAlign = 'left'; y += 56; c.globalAlpha = 1; continue; } c.font = '32px "Lilita One"'; c.fillStyle = '#ffd27a'; c.fillText(r.name, 26, y, 368); c.font = '40px "Lilita One"'; c.fillStyle = CREAM; c.fillText(r.soldOut ? 'uitverkocht' : euro(r.price), 26, y + 44); y += 108; c.globalAlpha = 1; }
   if (!player?.recipes?.length) { c.font = '30px "Lilita One"'; c.fillStyle = 'rgba(255,243,220,.6)'; c.fillText('Binnenkort meer…', 26, y); }
   y = 500; c.font = '24px "Lilita One"'; for (const id in country?.drinks ?? {}) { c.fillStyle = CREAM; c.fillText(country.drinks[id].name, 26, y, 260); c.textAlign = 'right'; c.fillText(euro(player?.drinkPrices?.[id] ?? 0), 394, y); c.textAlign = 'left'; y += 42; }
 }
 function drawTill(c, t) {
+  if (t?.total == null) t = null;
   c.fillStyle = '#16302c'; c.fillRect(0, 0, 420, 180); c.fillStyle = '#8dffcf'; c.textBaseline = 'middle';
   if (!t) { c.globalAlpha = 0.6; c.textAlign = 'center'; c.font = '44px "Lilita One"'; c.fillText('Kassa', 210, 92); c.globalAlpha = 1; return; }
   c.font = '40px "Lilita One"'; for (const [l, v, y] of [['Totaal', t.total, 52], ['Ontvangen', t.paid, 126]]) { c.textAlign = 'left'; c.fillText(l, 22, y); c.textAlign = 'right'; c.fillText(euro(v), 398, y); }

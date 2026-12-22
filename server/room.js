@@ -1,6 +1,7 @@
 import { randomBytes, randomInt } from 'node:crypto';
 import { Game } from '../shared/game/game.js';
 import { diff } from '../shared/game/sync.js';
+import { eventFor } from '../shared/game/privacy.js';
 import { SIDES, other } from '../shared/config.js';
 
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; // zonder I en O, die lijken op cijfers
@@ -11,8 +12,8 @@ export const cleanName = (n) => (typeof n === 'string' ? n.replace(/[^\p{L}\p{N}
 /** Eén kamer met twee spelers en een eigen, gezaghebbende spelstand. */
 export class Room {
   constructor(code) {
-    this.code = code; this.seats = { red: null, blue: null }; this.sent = new Map(); this.closed = false; this.emptySince = Date.now(); this.clockAt = 0;
-    this.game = new Game({ onEvent: (e) => this.broadcast({ t: 'ev', e }) });
+    this.code = code; this.seats = { red: null, blue: null }; this.sent = { red: new Map(), blue: new Map() }; this.closed = false; this.emptySince = Date.now(); this.clockAt = 0;
+    this.game = new Game({ onEvent: (e) => { for (const s of SIDES) send(this.seats[s]?.ws, { t: 'ev', e: eventFor(s, e) }); } });
   }
 
   get playing() { return this.game.meta.phase !== 'lobby'; }
@@ -29,9 +30,9 @@ export class Room {
     }
     const seat = this.seats[side], old = seat.ws; seat.ws = ws; seat.left = 0; ws.seat = { room: this, side };
     if (old && old !== ws) { old.seat = null; old.close(4001, 'elders geopend'); }
-    this.flush();
+    this.flush(); this.sent[side] = new Map(); // deze speler krijgt de volledige stand opnieuw
     send(ws, { t: 'welcome', side, code: this.code, token: seat.token });
-    send(ws, { t: 'state', d: this.game.sections(), now: this.game.now, run: this.running, full: true });
+    send(ws, { t: 'state', d: diff(this.sent[side], this.game.sections(side)), now: this.game.now, run: this.running, full: true });
     this.roomInfo(); return null;
   }
 
@@ -52,8 +53,12 @@ export class Room {
   pose(side, p) { if (Array.isArray(p) && p.length === 4 && p.every((v) => Number.isFinite(v) && Math.abs(v) < 1000)) send(this.seats[other(side)]?.ws, { t: 'pose', p }); }
 
   flush() {
-    const d = diff(this.sent, this.game.sections()), now = Date.now();
-    if (d || now - this.clockAt > 1500) { this.clockAt = now; this.broadcast({ t: 'state', d: d ?? {}, now: this.game.now, run: this.running }); }
+    // Iedere speler krijgt zijn eigen versie: het geld van de ander wordt nooit verstuurd.
+    const now = Date.now(), clock = now - this.clockAt > 1500; if (clock) this.clockAt = now;
+    for (const s of SIDES) {
+      const ws = this.seats[s]?.ws; if (!ws) continue;
+      const d = diff(this.sent[s], this.game.sections(s)); if (d || clock) send(ws, { t: 'state', d: d ?? {}, now: this.game.now, run: this.running });
+    }
   }
 
   tick(dt) {

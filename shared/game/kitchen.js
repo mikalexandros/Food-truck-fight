@@ -1,5 +1,6 @@
 import * as C from '../config.js';
 import { refuse } from './refuse.js';
+import { chopHit, grillQuality, round2 } from './quality.js';
 
 /**
  * Keuken van één truck. Tijdsafhankelijke zaken worden als tijdstempel bewaard
@@ -9,7 +10,8 @@ import { refuse } from './refuse.js';
  *   {k:'unit', ing, fresh, t, cut, cook:[a,b]}   ingrediënt uit de koelkast
  *   {k:'portion', ing, fresh, t}                 portie uit een bakje
  *   {k:'batch', ing, n}                          bedorven inhoud van een bakje
- *   {k:'dish', ings, spoiled}                    gerecht op een schaaltje
+ *   {k:'pack', id}                               leeg bakje
+ *   {k:'dish', ings, spoiled, q, pack, t}        gerecht: q = kookkwaliteit, pack = bakje of null (servet), t = klaar sinds
  *   {k:'drink', id}                              drankje
  *   {k:'cash', cust, coins} / {k:'change', coins}
  */
@@ -67,11 +69,17 @@ export const KITCHEN_ACTIONS = {
       if (def(g, h.ing).prep !== 'cut') refuse(`${def(g, h.ing).name} hoef je niet te snijden`);
       if (h.cut) refuse('Dit is al gesneden');
       if (b) refuse('De snijplank is bezet');
-      k.board = { ...h, chops: 0 }; k.held = null; g.emit('put', { side }); return;
+      k.board = { ...h, chops: 0, hits: 0, on: g.now }; k.held = null; g.emit('put', { side }); return;
     }
     if (!b) refuse('Leg eerst iets op de snijplank');
-    if (!b.cut) { b.chops++; if (b.chops >= C.CHOPS) b.cut = true; g.emit('chop', { side, done: b.cut }); return; }
-    const { chops, ...item } = b; k.held = item; k.board = null; g.emit('pick', { side });
+    if (!b.cut) {
+      // Snijd op het juiste moment voor nette plakjes. Een beetje netwerkvertraging mag.
+      const at = Number.isFinite(m.at) && Math.abs(m.at - g.now) < 0.4 ? m.at : g.now, hit = chopHit(at - b.on);
+      b.chops++; if (hit) b.hits++;
+      if (b.chops >= C.CHOPS) { b.cut = true; b.q = round2(0.4 + 0.6 * (b.hits / C.CHOPS)); }
+      g.emit('chop', { side, done: b.cut, hit, q: b.q }); return;
+    }
+    const { chops, hits, on, ...item } = b; k.held = item; k.board = null; g.emit('pick', { side });
   }),
 
   /** Grill: neerleggen, één keer omdraaien, eraf halen. */
@@ -91,6 +99,7 @@ export const KITCHEN_ACTIONS = {
     if (it.side === 0 && doneness(def(g, it.ing), cook) !== 'burnt') { Object.assign(it, { cook, side: 1, on: g.now }); g.emit('flip', { side }); return; }
     const { side: _s, on: _o, ...item } = it;
     k.held = { ...item, cook }; k.grill[i] = null; g.emit('pick', { side });
+    if (doneness(def(g, it.ing), cook) === 'done') g.emit('grilled', { side, q: round2(grillQuality(def(g, it.ing), cook)) });
   }),
 
   /** Bakjes: vul met klaargemaakt ingrediënt of pak een portie. */
@@ -101,23 +110,23 @@ export const KITCHEN_ACTIONS = {
       if (h.k !== 'unit' && h.k !== 'portion') refuse('Je hebt je handen vol');
       if (h.ing !== ing) refuse(`Dit is het bakje voor ${d.article}`);
       if (freshLeft(h, g.now) <= 0) refuse('Dit is bedorven, gooi het weg');
-      let n = 1;
+      let n = 1, q = h.q ?? 1;
       if (h.k === 'unit') {
         n = d.portions;
         if (d.prep === 'cut' && !h.cut) refuse('Snijd dit eerst op de snijplank');
-        if (d.prep === 'grill') { const s = doneness(d, h.cook); if (s === 'raw') refuse('Dit is nog niet gaar'); if (s === 'burnt') refuse('Verbrand! Gooi het weg'); }
+        if (d.prep === 'grill') { const s = doneness(d, h.cook); if (s === 'raw') refuse('Dit is nog niet gaar'); if (s === 'burnt') refuse('Verbrand! Gooi het weg'); q = grillQuality(d, h.cook); }
       }
       const left = bin ? freshLeft(bin, g.now) : 0;
       if (bin && left <= 0) refuse('Gooi eerst de bedorven inhoud weg');
       if ((bin?.n ?? 0) + n > C.BIN_MAX) refuse('Dit bakje zit vol');
       const total = (bin?.n ?? 0) + n;
-      k.bins[ing] = { n: total, fresh: ((bin?.n ?? 0) * left + n * freshLeft(h, g.now)) / total, t: g.now };
+      k.bins[ing] = { n: total, fresh: ((bin?.n ?? 0) * left + n * freshLeft(h, g.now)) / total, t: g.now, q: round2(((bin?.n ?? 0) * (bin?.q ?? 1) + n * q) / total) };
       k.held = null; g.emit('put', { side }); return;
     }
     if (!bin) refuse(`Er zit nog geen ${d.article} in dit bakje`);
     const left = freshLeft(bin, g.now);
     if (left <= 0) { k.held = { k: 'batch', ing, n: bin.n }; delete k.bins[ing]; g.emit('pick', { side }); return; }
-    k.held = { k: 'portion', ing, fresh: left, t: g.now };
+    k.held = { k: 'portion', ing, fresh: left, t: g.now, q: bin.q };
     if (--bin.n <= 0) delete k.bins[ing];
     g.emit('pick', { side });
   }),
@@ -126,17 +135,32 @@ export const KITCHEN_ACTIONS = {
   plate: act((g, k, { i }, side) => {
     slot(k.plates, i);
     const h = k.held, pl = k.plates[i];
+    if (h?.k === 'pack') {
+      if (pl?.pack) refuse('Hier staat al een bakje');
+      k.plates[i] = pl ? { ...pl, pack: h.id } : { ings: [], spoiled: false, q: 1, pack: h.id, t: null };
+      k.held = null; g.emit('put', { side }); return;
+    }
     if (h?.k === 'portion') {
       if (pl?.ings.includes(h.ing)) refuse(`Er ligt al ${def(g, h.ing).article} op`);
       if (pl && pl.ings.length >= C.RECIPE_MAX) refuse('Dit gerecht is vol');
       const spoiled = freshLeft(h, g.now) <= 0;
-      k.plates[i] = { ings: [...(pl?.ings ?? []), h.ing], spoiled: !!pl?.spoiled || spoiled };
+      const old = pl?.ings.length ?? 0;
+      k.plates[i] = { ings: [...(pl?.ings ?? []), h.ing], spoiled: !!pl?.spoiled || spoiled, q: round2(((pl?.q ?? 1) * old + (h.q ?? 1)) / (old + 1)), pack: pl?.pack ?? null, t: pl?.t ?? g.now };
       k.held = null; g.emit('build', { side }); return;
     }
-    if (h?.k === 'dish' && !pl) { k.plates[i] = { ings: h.ings, spoiled: h.spoiled }; k.held = null; g.emit('put', { side }); return; }
+    if (h?.k === 'dish' && !pl) { const { k: _k, ...dish } = h; k.plates[i] = dish; k.held = null; g.emit('put', { side }); return; }
     if (h) refuse(h.k === 'unit' ? 'Doe dit eerst in het juiste bakje' : 'Dit kan hier niet');
     if (!pl) refuse('Pak een portie uit een bakje om te beginnen');
-    k.held = { k: 'dish', ...pl }; k.plates[i] = null; g.emit('pick', { side });
+    k.held = pl.ings.length ? { k: 'dish', ...pl } : { k: 'pack', id: pl.pack }; k.plates[i] = null; g.emit('pick', { side });
+  }),
+
+  /** Bakjesrek: pak een leeg bakje of zet het terug. */
+  pack: act((g, k, { id }, side) => {
+    if (!Object.hasOwn(C.PACKS, String(id))) refuse('Onbekend bakje');
+    const p = g.players[side], h = k.held;
+    if (h) { if (h.k !== 'pack' || h.id !== id) refuse('Je hebt je handen vol'); p.stock[id] = (p.stock[id] ?? 0) + 1; k.held = null; g.emit('put', { side }); return; }
+    if (!(p.stock[id] > 0)) refuse('Deze bakjes zijn op');
+    p.stock[id]--; k.held = { k: 'pack', id }; g.emit('pick', { side });
   }),
 
   /** Vrije plek op het werkblad. */

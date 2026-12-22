@@ -7,7 +7,9 @@ import { TEAM } from './truck/model.js';
 import { Smoke } from './truck/smoke.js';
 import { Hands } from './player/hands.js';
 import { Hud } from './ui/hud.js';
-import { useCountry, renderIcons, itemModel } from './food/models.js';
+import { stars } from '@shared/game/quality.js';
+import { BOARD } from '@shared/layout.js';
+import { useCountry, renderIcons, itemModel, dishModel } from './food/models.js';
 import { hintsPanel, shopPanel, menuPanel, dayPanel, festivalPanel, pausePanel, lobbyPanel, noticePanel } from './ui/panels.js';
 import { randomLook, HAT } from './world/people.js';
 import { turnTo } from './world/crowd.js';
@@ -50,17 +52,19 @@ export class Play {
   changed(patch) {
     const st = this.session.store; if (!st.p.red || !st.k.red) return;
     for (const s of Object.values(this.stations)) s.sync(st);
+    this.festival.board.sync(st);
     this.hands.setHeld(st.k[this.session.side].held);
     const rh = st.k[other(this.session.side)].held, key = JSON.stringify(rh?.k === 'cash' || rh?.k === 'change' ? null : rh); if (key !== this.rivalKey) { this.rivalKey = key; this.rivalItem.clear(); if (rh && key !== 'null') this.rivalItem.add(itemModel(rh)); }
     if (st.day?.weather || st.day?.forecast) this.festival.setWeather(st.meta.phase === 'sell' ? st.day.weather : st.meta.phase === 'dayend' ? st.day.weather : 'zonnig');
     this.hud.refresh();
     if (patch && st.meta.phase !== this.phase) this.phaseChanged();
-    else if (this.panelEl && this.panel !== 'pause' && patch && Object.keys(patch).some((k) => k.startsWith('p:') || k === 'day')) this.renderPanel();
+    else if (this.panelEl && this.panel !== 'pause' && patch && Object.keys(patch).some((k) => k.startsWith('p:') || k === 'day' || k === 'reviews')) this.renderPanel();
   }
 
   phaseChanged() {
     const m = this.session.store.meta, first = this.phase !== m.phase; this.phase = m.phase; if (!first) return;
     if (m.country !== this.country.id) { sessionStorage.setItem('ttt.country', m.country); location.reload(); return; } // nieuw land: wereld opnieuw opbouwen
+    if (m.phase === 'dayend') this.festival.fireworks.start(9); if (m.phase === 'festend') this.festival.fireworks.start(40);
     if (m.phase === 'hints') { this.draft.cart = {}; this.draft.recipe = null; }
     if (m.phase === 'sell') { this.panel = null; if (this.me.locked) return this.closePanel(false); Object.assign(this.ctx, { pauseTitle: 'De verkoop begint!', pauseSub: 'Open het luik en help je klanten.' }); return this.showPanel('pause'); }
     Object.assign(this.ctx, { pauseTitle: null, pauseSub: null });
@@ -105,18 +109,21 @@ export class Play {
     if (t.panel) { this.openPhase(); return; }
     const msg = alt ? t.alt : t.msg; if (!msg) return;
     const [wx, wz] = toWorld(this.session.side, t.c[0], t.c[2]); this.hands.play(t.anim, this.view.camera, new THREE.Vector3(wx, t.c[1], wz)); if (t.anim === 'chop') this.mine.chopT = 0.34;
-    this.session.send(msg);
+    this.session.send(msg.a === 'board' ? { ...msg, at: this.session.now() } : msg);
   }
 
   /* ---------- gebeurtenissen: geluid en meldingen ---------- */
   event(e) {
     const mine = e.side === this.session.side, pos = e.side && !mine ? TRUCKS[e.side] : null, snd = (n) => this.audio.play(n, pos);
-    const S = { pick: 'pick', put: 'put', chop: 'chop', grillOn: 'grillOn', flip: 'flip', build: 'build', trash: 'trash', coin: 'coin', till: 'till', serve: 'serve', happy: 'happy', angry: 'angry', reject: 'angry', short: 'angry', cash: 'cash', fridge: e.open ? 'fridgeOpen' : 'fridgeClose', hatch: 'hatch', delivery: 'till', phase: 'phase', order: 'order' };
+    const S = { pick: 'pick', put: 'put', chop: 'chop', grillOn: 'grillOn', flip: 'flip', build: 'build', trash: 'trash', coin: 'coin', till: 'till', serve: 'serve', happy: 'happy', angry: 'angry', reject: 'angry', short: 'angry', cash: 'cash', review: mine || e.grade >= 9 ? 'order' : null, fridge: e.open ? 'fridgeOpen' : 'fridgeClose', hatch: 'hatch', delivery: 'till', phase: 'phase', order: 'order' };
     if (S[e.type]) snd(S[e.type]);
     if (!mine) return;
     if (e.type === 'delivery') { this.ctx.onBought?.(); this.ctx.onBought = null; this.hud.toast('Bezorgd! Alles ligt in je koelkast', 'good'); this.renderPanel(); }
     if (e.type === 'menu') { this.ctx.onMenu?.(); this.ctx.onMenu = null; this.renderPanel(); }
     if (e.type === 'happy' && e.extra) this.hud.toast(`${euro(e.extra)} te veel teruggegeven`, 'bad');
+    if (e.type === 'chop' && e.done) this.hud.toast(e.q >= 0.99 ? 'Perfect gesneden! ★★★' : `Gesneden ${'★'.repeat(stars(e.q))}`, e.q >= 0.85 ? 'good' : '');
+    if (e.type === 'grilled') this.hud.toast(e.q >= 0.99 ? 'Perfect gegrild! ★★★' : `Gegrild ${'★'.repeat(stars(e.q))}`, e.q >= 0.85 ? 'good' : '');
+    if (e.type === 'review') this.hud.review(e);
     if (e.type === 'angry') this.hud.toast(e.why === 'wisselgeld' ? 'Boze klant: wisselgeld klopte niet' : 'Boze klant: het duurde te lang', 'bad');
     if (e.type === 'sponsor') this.hud.toast(`Je sponsor legt ${euro(e.amount)} bij`, 'good');
   }
@@ -129,14 +136,17 @@ export class Play {
       if (!g) { const look = randomLook(makeRng(c.id * 7919 + 13)); g = this.festival.people.add(look); if (!g) continue; g.base = look.scale; g.fresh = true; this.guests.set(c.id, g); }
       const p = onPath(c.path, c.t0, c.speed, now), dx = p.x - g.x, dz = p.z - g.z, d = Math.hypot(dx, dz);
       if (g.fresh || d > 4) { g.x = p.x; g.z = p.z; g.fresh = false; } else { const k = Math.min(1, dt * 14); g.x += dx * k; g.z += dz * k; }
-      const face = p.done && c.side ? Math.atan2(TRUCKS[c.side].x - g.x, 0.0001) : p.done ? Math.sin(t * 0.5 + c.id) * 0.9 - (c.id % 2 ? 1.2 : -1.2) : p.yaw;
+      const face = p.done && c.face === 'board' ? Math.atan2(BOARD.x - g.x, BOARD.z - g.z) : p.done && c.face ? Math.atan2(TRUCKS[c.face].x - g.x, 0.0001) : p.done && c.side ? Math.atan2(TRUCKS[c.side].x - g.x, 0.0001) : p.done ? Math.sin(t * 0.5 + c.id) * 0.9 - (c.id % 2 ? 1.2 : -1.2) : p.yaw;
       if (face != null) turnTo(g, face, dt * 7);
       g.walk += ((p.done ? 0 : 1) - g.walk) * Math.min(1, dt * 8); g.phase += p.done ? 0 : dt * c.speed * 4.6;
-      const late = c.st !== 'look' && c.st !== 'leave' && c.until - now < 14; const cross = c.mood === 'tekort' || late || (c.st === 'leave' && ['wachten', 'wisselgeld'].includes(c.mood)) ? 1 : 0;
-      g.angry += (cross - g.angry) * Math.min(1, dt * 5); g.up += ((c.st === 'leave' && c.mood === 'blij' && now - c.t0 < 2 ? 0.8 : 0) - g.up) * Math.min(1, dt * 6);
+      const late = ['queue', 'order', 'pay', 'change'].includes(c.st) && c.until - now < 14; const cross = c.mood === 'tekort' || late || ['wachten', 'wisselgeld'].includes(c.mood) ? 1 : 0;
+      g.angry += (cross - g.angry) * Math.min(1, dt * 5); const eating = c.st === 'eat' && c.meal;
+      g.up += ((eating ? 0.42 + (p.done ? Math.max(0, Math.sin(t * 5 + c.id)) * 0.16 : 0) : c.st === 'rate' && p.done && c.mood === 'blij' ? 0.7 : 0) - g.up) * Math.min(1, dt * 6);
+      if (!!eating !== !!g.food) { if (eating) { g.food = dishModel(c.meal.ings, false, c.meal.pack); g.food.scale.setScalar(1.5); this.view.scene.add(g.food); } else { this.view.scene.remove(g.food); g.food = null; } }
+      if (g.food) { g.food.position.set(g.x + Math.sin(g.yaw) * 0.42, 1.24 + g.up * 0.25, g.z + Math.cos(g.yaw) * 0.42); g.food.rotation.y = g.yaw; }
       g.scale = g.base * Math.min(1, Math.max(0.01, c.st === 'leave' ? (c.until - now) * 1.6 : 1));
     }
-    for (const [id, g] of this.guests) if (!seen.has(id)) { this.festival.people.remove(g); this.guests.delete(id); }
+    for (const [id, g] of this.guests) if (!seen.has(id)) { if (g.food) this.view.scene.remove(g.food); this.festival.people.remove(g); this.guests.delete(id); }
   }
 
   #rival(dt) {

@@ -15,7 +15,7 @@ function client(port, hello) {
   return c;
 }
 
-test('twee spelers zien dezelfde stand, derde wordt geweigerd', async (t) => {
+test('twee spelers zien dezelfde stand zonder elkaars geld, derde wordt geweigerd', async (t) => {
   const s = await startServer(0); t.after(() => s.close());
   const a = await client(s.port, { t: 'create', name: 'Ana<script>' }).until((c) => c.code); assert.equal(a.side, 'red'); assert.match(a.code, /^[A-Z]{4}$/);
   const b = await client(s.port, { t: 'join', code: a.code.toLowerCase(), name: 'Bo' }).until((c) => c.code); assert.equal(b.side, 'blue');
@@ -26,7 +26,9 @@ test('twee spelers zien dezelfde stand, derde wordt geweigerd', async (t) => {
   a.act({ a: 'buy', cart: { rund: 2 } }); await b.until((c) => c.store.p.red.stock.rund === 2);
   for (const junk of ['{', 'null', '[]', '{"t":"act"}', '{"t":"act","a":{"a":"__proto__"}}', '{"t":"pose","p":[1]}']) a.ws.send(junk);
   a.act({ a: 'buy', cart: { rund: -5 } }); await a.until((c) => c.got.some((m) => m.t === 'refuse')); await wait(80);
-  assert.deepEqual(JSON.parse(JSON.stringify([a.store.meta, a.store.p, a.store.k])), JSON.parse(JSON.stringify([b.store.meta, b.store.p, b.store.k])));
+  assert.deepEqual(a.store.meta, b.store.meta);
+  assert.equal(b.store.p.red.money, null); assert.equal(a.store.p.blue.money, null); assert.ok(a.store.p.red.money < 50000); // geld van de ander is geheim
+  assert.ok(!b.got.some((m) => m.t === 'ev' && m.e.type === 'delivery' && 'total' in m.e));
 });
 
 test('wegvallen pauzeert, terugkeren hervat, te lang weg stopt', async (t) => {
