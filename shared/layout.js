@@ -13,6 +13,11 @@ export const SLOT_X = [0.6, -0.5, -1.6];
 export const SLOT_Z = 2.3;
 export const QUEUE_SPOTS = [[0.6, 3.35], [-0.5, 3.35], [-1.6, 3.35], [0.05, 4.3]];
 
+/** Recensiezuil midden op het plein; klanten geven hier een cijfer. */
+export const BOARD = { x: 0, z: -3.6, r: 0.95 };
+/** Plek (truck-coördinaten) waar bezoekers het menubord lezen. */
+export const MENU_SPOT = [2.75, 3.5];
+
 export function toWorld(side, lx, lz) {
   const t = TRUCKS[side], c = Math.cos(t.yaw), s = Math.sin(t.yaw);
   return [t.x + lx * c + lz * s, t.z - lx * s + lz * c];

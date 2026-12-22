@@ -4,6 +4,8 @@ import { rng } from './random.js';
 import { Refuse, refuse } from './refuse.js';
 import { validIngredients, defaultName, classicOf } from './recipes.js';
 import { newKitchen, KITCHEN_ACTIONS, clearKitchen } from './kitchen.js';
+import { maskFor } from './privacy.js';
+import { averageGrade } from './reviews.js';
 import { Customers, CUSTOMER_ACTIONS } from './customers.js';
 
 /**
@@ -17,9 +19,10 @@ export class Game {
     this.now = 0;
     this.meta = { phase: 'lobby', ends: 0, length: 0, day: 0, festival: 0, country: FESTIVAL_TOUR[0], result: null };
     this.day = null;
+    this.reviews = []; // nieuwste eerst, zichtbaar op de zuil
     this.players = {}; this.kitchens = {};
     for (const s of C.SIDES) {
-      this.players[s] = { name: '', joined: false, ready: false, money: C.START_MONEY, startMoney: C.START_MONEY, points: 0, stock: {}, recipes: [], drinkPrices: {}, rep: 3.5, hatch: false, stats: newStats(), days: [], sponsor: 0 };
+      this.players[s] = { name: '', joined: false, ready: false, money: C.START_MONEY, startMoney: C.START_MONEY, points: 0, stock: {}, recipes: [], drinkPrices: {}, marks: [], grade: 7, hatch: false, stats: newStats(), days: [], sponsor: 0 };
       this.kitchens[s] = newKitchen();
     }
     this.customers = new Customers(this);
@@ -48,10 +51,11 @@ export class Game {
       const p = this.players[s];
       p.sponsor = Math.max(0, C.SPONSOR_MIN - p.money);
       p.money += p.sponsor;
-      Object.assign(p, { startMoney: p.money, stock: {}, recipes: [], rep: 3.5, days: [] });
+      Object.assign(p, { startMoney: p.money, stock: {}, recipes: [], marks: [], grade: 7, days: [] });
       p.drinkPrices = Object.fromEntries(Object.entries(this.country.drinks).map(([id, d]) => [id, d.defaultPrice]));
       if (p.sponsor) this.emit('sponsor', { side: s, amount: p.sponsor });
     }
+    this.reviews = [];
     this.startDay();
   }
 
@@ -63,6 +67,7 @@ export class Game {
     this.actualWeather = r() * 100 < sure ? forecast : r.pick(kinds.filter((k) => k !== forecast));
     const prices = {};
     for (const [id, x] of [...Object.entries(c.ingredients), ...Object.entries(c.drinks)]) prices[id] = Math.round((x.price * r.range(0.85, 1.2)) / 5) * 5;
+    for (const [id, x] of Object.entries(C.PACKS)) prices[id] = x.price;
     this.region = region;
     this.day = { region: region.name, forecast, sure, weather: null, hints: region.hints, prefs: region.prefs, loves: region.loves.slice(0, 1), prices };
     for (const s of C.SIDES) { const p = this.players[s]; p.stats = { ...newStats(), start: p.money }; p.hatch = false; p.recipes.forEach((x) => { x.soldOut = false; }); clearKitchen(this.kitchens[s]); }
@@ -114,16 +119,25 @@ export class Game {
     try { fn(this, side, msg); return null; } catch (e) { if (e instanceof Refuse) return e.message; throw e; }
   }
 
-  /** Spelstand in losse stukken, zodat alleen gewijzigde stukken verstuurd hoeven te worden. */
-  sections() {
-    const out = { meta: this.meta, day: this.day };
+  /** Een klant plakt een cijfer op de zuil. Bij een 9 of 10 krijgt de truck fooi. */
+  addReview(side, { name, grade, text, dish }) {
+    const p = this.players[side], tip = grade >= 9 && dish ? (grade === 10 ? 150 : 100) : 0;
+    p.marks.push(grade); p.grade = averageGrade(p.marks);
+    p.stats.marks++; p.stats.gradeSum += grade; p.money += tip; p.stats.revenue += tip; p.stats.tips += tip;
+    this.reviews = [{ side, name, grade, text, dish, day: this.meta.day }, ...this.reviews].slice(0, 16);
+    this.emit('review', { side, name, grade, text, tip });
+  }
+
+  /** Spelstand voor speler `viewer` (geld van de ander is verborgen) in losse stukken, zodat alleen gewijzigde stukken verstuurd hoeven te worden. */
+  sections(viewer) {
+    const out = { meta: this.meta, day: this.day, reviews: this.reviews };
     for (const s of C.SIDES) { out[`p:${s}`] = this.players[s]; out[`k:${s}`] = this.kitchens[s]; }
     for (const c of this.customers.list) out[`c:${c.id}`] = this.customers.view(c);
-    return out;
+    return maskFor(viewer, out);
   }
 }
 
-function newStats() { return { start: 0, end: 0, revenue: 0, bought: 0, served: 0, lost: 0, angry: 0, wasted: 0, overpaid: 0 }; }
+function newStats() { return { start: 0, end: 0, revenue: 0, bought: 0, served: 0, lost: 0, angry: 0, wasted: 0, overpaid: 0, tips: 0, marks: 0, gradeSum: 0 }; }
 
 const inPhase = (g, ...list) => { if (!list.includes(g.meta.phase)) refuse('Dat kan nu niet'); };
 const cleanPrice = (v) => { if (!Number.isInteger(v) || v < C.PRICE_MIN || v > C.PRICE_MAX || v % C.PRICE_STEP) refuse('Ongeldige prijs'); return v; };
@@ -146,7 +160,7 @@ const ACTIONS = {
     if (!lines.length) refuse('Leeg winkelmandje');
     for (const [id, n] of lines) {
       if (!Object.hasOwn(prices, id) || !Number.isInteger(n) || n < 1) refuse('Ongeldige bestelling');
-      if ((p.stock[id] ?? 0) + n > C.STOCK_MAX) refuse(`De koelkast zit vol (maximaal ${C.STOCK_MAX} per product)`);
+      if ((p.stock[id] ?? 0) + n > C.STOCK_MAX) refuse(`Meer past er niet (maximaal ${C.STOCK_MAX} per product)`);
       total += prices[id] * n;
     }
     if (total > p.money) refuse('Je hebt niet genoeg geld');

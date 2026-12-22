@@ -1,6 +1,7 @@
 import { h } from './dom.js';
 import { ICON } from './icons.js';
-import { euro, DAYS, MAX_RECIPES, RECIPE_MAX, RECIPE_MIN, PRICE_MIN, PRICE_MAX, PRICE_STEP, STOCK_MAX, SIDES } from '@shared/config.js';
+import { euro, DAYS, MAX_RECIPES, RECIPE_MAX, RECIPE_MIN, PRICE_MIN, PRICE_MAX, PRICE_STEP, STOCK_MAX, SIDES, PACKS } from '@shared/config.js';
+import { comma } from '../world/reviewboard.js';
 import { flavourOf, classicOf, defaultName, costOf, validIngredients } from '@shared/game/recipes.js';
 
 const icon = (n) => h('span', { html: ICON[n] ?? '' });
@@ -49,11 +50,11 @@ export function shopPanel(ctx) {
   const total = Object.entries(cart).reduce((s, [id, n]) => s + prices[id] * n, 0), count = Object.values(cart).reduce((a, b) => a + b, 0);
   const set = (id, d) => { const have = p.stock[id] ?? 0, n = Math.max(0, Math.min(STOCK_MAX - have, (cart[id] ?? 0) + d)); if (n) cart[id] = n; else delete cart[id]; ctx.sound('click'); ctx.redraw(); };
   const PREP = { cut: 'snijden', grill: 'grillen', none: 'direct klaar' };
-  const card = (id, d, drink) => h(`article.ware${cart[id] ? '.on' : ''}`, p.stock[id] ? h('span.stock', `${p.stock[id]} op voorraad`) : null, img(ctx.icons[id]), h('h3', d.name), h('div.p', euro(prices[id])), h('div.m', drink ? 'per beker' : `${d.portions} porties, ${PREP[d.prep]}`),
+  const card = (id, d, drink) => h(`article.ware${cart[id] ? '.on' : ''}`, p.stock[id] ? h('span.stock', `${p.stock[id]} op voorraad`) : null, img(ctx.icons[id]), h('h3', d.name), h('div.p', euro(prices[id])), h('div.m', PACKS[id] ? d.info : drink ? 'per beker' : `${d.portions} porties, ${PREP[d.prep]}`),
     h('div.step', h('button', { 'aria-label': `Minder ${d.name}`, disabled: !cart[id], onclick: (e) => set(id, e.shiftKey ? -5 : -1) }, '−'), h('b', cart[id] ?? 0), h('button', { 'aria-label': `Meer ${d.name}`, disabled: (p.stock[id] ?? 0) + (cart[id] ?? 0) >= STOCK_MAX, onclick: (e) => set(id, e.shiftKey ? 5 : 1) }, '+')));
   return frame({ title: 'Mercado Directo', sub: 'Jouw online groothandel. Bestellingen liggen meteen in de koelkast.', right: [h('small', 'Jouw saldo'), euro(p.money)] },
-    h('div.shop', h('div', h('h3.shelf-title', 'Ingrediënten'), h('div.goods', Object.entries(c.ingredients).map(([id, d]) => card(id, d))), h('h3.shelf-title', 'Drinken'), h('div.goods', Object.entries(c.drinks).map(([id, d]) => card(id, d, true)))),
-      h('aside.cart', h('h3', icon('cart'), 'Winkelmandje'), count ? h('ul', Object.entries(cart).map(([id, n]) => h('li', h('span', `${n}× ${(c.ingredients[id] ?? c.drinks[id]).name}`), h('span', euro(n * prices[id]))))) : h('ul', h('li', 'Nog leeg. Shift + klik telt per 5.')),
+    h('div.shop', h('div', h('h3.shelf-title', 'Ingrediënten'), h('div.goods', Object.entries(c.ingredients).map(([id, d]) => card(id, d))), h('h3.shelf-title', 'Drinken'), h('div.goods', Object.entries(c.drinks).map(([id, d]) => card(id, d, true))), h('h3.shelf-title', 'Bakjes om het eten in te doen'), h('div.goods', Object.entries(PACKS).map(([id, d]) => card(id, d))), h('p.muted', 'Zonder bakje krijgt je klant een servet. Dat kost je punten op de recensiezuil.')),
+      h('aside.cart', h('h3', icon('cart'), 'Winkelmandje'), count ? h('ul', Object.entries(cart).map(([id, n]) => h('li', h('span', `${n}× ${(c.ingredients[id] ?? c.drinks[id] ?? PACKS[id]).name}`), h('span', euro(n * prices[id]))))) : h('ul', h('li', 'Nog leeg. Shift + klik telt per 5.')),
         h('div.sum', h('div.tot', h('span', 'Totaal'), h('span', euro(total))), h('div', h('span', 'Daarna over'), h('span', euro(p.money - total)))),
         h('button.btn.teal', { disabled: !count || total > p.money, onclick: () => { ctx.onBought = () => { ctx.draft.cart = {}; }; ctx.session.send({ a: 'buy', cart: { ...cart } }); } }, total > p.money ? 'Te weinig geld' : 'Bestellen'))),
     [h('span.note', `Vandaag: bezoekers uit ${store.day.region}, ${c.weather[store.day.forecast].name.toLowerCase()} verwacht.`), readyButton(ctx, 'Klaar met inkopen')]);
@@ -73,6 +74,7 @@ export function menuPanel(ctx) {
   return frame({ title: 'Stel je menu samen', sub: `Bedenk ${RECIPE_MIN} tot ${RECIPE_MAX} ingrediënten per gerecht en kies je prijs.`, right: [h('small', 'Op je menu'), `${p.recipes.length} van ${MAX_RECIPES}`], tone: 'rose' },
     h('div.menu', h('div', h('h3.shelf-title', 'Menukaart'), p.recipes.map((r) => h(`button.dish-card${r.id === dr.id ? '.on' : ''}`, { onclick: () => load(r) }, img(ctx.icons.dish(r.ings)), h('div', h('h3', r.name), h('div.p', euro(r.price))))), p.recipes.length < MAX_RECIPES && h(`button.dish-card.empty${dr.id == null ? '.on' : ''}`, { onclick: () => load(null) }, 'Nieuw gerecht'), drinks),
       h('div', h('div.pick', Object.entries(c.ingredients).map(([id, d]) => { const n = (p.stock[id] ?? 0) * d.portions; return h(`button${dr.ings.includes(id) ? '.on' : ''}${n ? '' : '.none'}`, { 'aria-pressed': String(dr.ings.includes(id)), onclick: () => toggle(id) }, img(ctx.icons[id]), d.name, h('small', n ? `${n} porties` : 'niet in huis')); })),
+        h('details.book', { open: ctx.draft.book, ontoggle: (e) => { ctx.draft.book = e.target.open; } }, h('summary', `Receptenboek: ${c.classics.length} klassiekers`), h('div.chips', c.classics.map((x) => { const miss = x.ings.filter((i) => !(p.stock[i] > 0)).length; return h(`button${classicOf(c, dr.ings) === x ? '.on' : ''}${miss ? '.none' : ''}`, { title: x.ings.map((i) => c.ingredients[i].name).join(', '), onclick: () => { dr.ings = [...x.ings]; dr.name = ''; dr.auto = true; ctx.sound('click'); ctx.redraw(); } }, x.name, miss ? h('small', `${miss} niet in huis`) : null); }))),
         h('div.builder', h('div.pic', dr.ings.length ? img(ctx.icons.dish(dr.ings), 'Voorbeeld van je gerecht') : h('span.muted', 'Kies ingrediënten'), classic && h('span.tag', 'Klassieker!')),
           h('div', h('input', { type: 'text', maxlength: 26, 'aria-label': 'Naam van het gerecht', placeholder: valid ? defaultName(c, dr.ings) : 'Naam van je gerecht', value: dr.name, oninput: (e) => { dr.name = e.target.value; dr.auto = !dr.name; } }),
             h('div.price', h('div.step', h('button', { 'aria-label': 'Goedkoper', onclick: (e) => step(e.shiftKey ? -200 : -PRICE_STEP) }, '−'), h('b', euro(dr.price)), h('button', { 'aria-label': 'Duurder', onclick: (e) => step(e.shiftKey ? 200 : PRICE_STEP) }, '+')), h('span.muted', `Kosten ${euro(Math.round(cost))} per stuk`)),
@@ -85,7 +87,9 @@ const fresh = () => ({ id: null, name: '', ings: [], price: 850, auto: true });
 
 export function dayPanel(ctx) {
   const { store } = ctx.session, last = store.meta.day >= DAYS;
-  const col = (s) => { const p = store.p[s], d = p.days.at(-1); return h(`div.side.${s}`, h('h3', p.name), h('div.big', signed(d.profit)), h('table', row('Omzet', euro(d.revenue)), row('Inkoop', `−${euro(d.bought)}`), row('Klanten geholpen', d.served), row('Klanten weggelopen', d.lost), row('Boze klanten', d.angry), row('Weggegooid', d.wasted), row('Te veel wisselgeld', euro(d.overpaid)))); };
+  const avg = (d) => (d.marks ? comma(d.gradeSum / d.marks) : 'geen');
+  const quotes = (s) => (store.reviews ?? []).filter((r) => r.side === s && r.day === store.meta.day).slice(0, 3).map((r) => h('div.quote', h('b', r.grade), h('span', `${r.name}: “${r.text}”`)));
+  const col = (s) => { const p = store.p[s], d = p.days.at(-1), own = d.profit != null; return h(`div.side.${s}`, h('h3', p.name), h('div.big', own ? signed(d.profit) : 'Winst geheim'), h('table', row('Cijfer vandaag', avg(d)), own && [row('Omzet', euro(d.revenue)), row('Waarvan fooi', euro(d.tips)), row('Inkoop', `−${euro(d.bought)}`)], row('Klanten geholpen', d.served), row('Klanten weggelopen', d.lost), row('Boze klanten', d.angry), row('Weggegooid', d.wasted), own && row('Te veel wisselgeld', euro(d.overpaid))), quotes(s)); };
   return frame({ title: `Dag ${store.meta.day} zit erop`, sub: `Bezoekers uit ${store.day.region}, ${ctx.country.weather[store.day.weather].name.toLowerCase()}.`, right: [h('small', 'Festival'), `Dag ${store.meta.day} van ${DAYS}`] }, h('div.result', SIDES.map(col)), [h('span.note', 'Wat in de koelkast ligt, blijft goed voor morgen.'), readyButton(ctx, last ? 'Naar de eindstand' : 'Volgende dag')]);
 }
 const row = (a, b) => h('tr', h('td', a), h('td', b));
@@ -94,7 +98,7 @@ const signed = (v) => `${v < 0 ? '−' : '+'}${euro(Math.abs(v))}`;
 export function festivalPanel(ctx) {
   const { store, side } = ctx.session, r = store.meta.result, w = r.winner;
   return frame({ title: !w ? 'Gelijkspel!' : w === side ? 'Jij wint het festival!' : `${store.p[w].name} wint het festival`, sub: w ? 'De meeste winst na 3 dagen, dus 1 punt erbij.' : 'Jullie maakten precies evenveel winst. Niemand krijgt een punt.', right: h('span', { html: ICON.trophy, style: { 'font-size': '54px' } }), tone: 'ink' },
-    h('div.result', SIDES.map((s) => { const p = store.p[s]; return h(`div.side.${s}`, h('h3', p.name), h('div.big', signed(r.profit[s])), h('table', p.days.map((d, i) => row(`Dag ${i + 1}`, signed(d.profit))), row('Saldo', euro(p.money)), row('Punten', p.points)), ctx.sponsorNote(p) && h('p', { style: { 'margin-top': '10px' } }, ctx.sponsorNote(p))); })),
+    h('div.result', SIDES.map((s) => { const p = store.p[s], own = p.money != null; return h(`div.side.${s}`, h('h3', p.name), h('div.big', own ? signed(r.profit[s]) : 'Winst geheim'), h('table', p.days.map((d, i) => row(`Dag ${i + 1}`, own ? signed(d.profit) : `${d.served} klanten`)), own && row('Saldo', euro(p.money)), row('Cijfer', comma(p.grade)), row('Punten', p.points)), own && ctx.sponsorNote(p) && h('p', { style: { 'margin-top': '10px' } }, ctx.sponsorNote(p))); })),
     [h('span.note', 'Je geld gaat mee naar het volgende festival.'), readyButton(ctx, 'Volgend festival')]);
 }
 

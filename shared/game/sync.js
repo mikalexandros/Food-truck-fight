@@ -5,7 +5,7 @@ export function diff(sent, sections) {
   for (const k of sent.keys()) if (!(k in sections)) { sent.delete(k); out[k] = null; }
   return Object.keys(out).length ? out : null;
 }
-export const newStore = () => ({ meta: { phase: 'lobby', ends: 0, length: 0, day: 0, festival: 0, country: 'mexico' }, day: null, p: {}, k: {}, c: new Map() });
+export const newStore = () => ({ meta: { phase: 'lobby', ends: 0, length: 0, day: 0, festival: 0, country: 'mexico' }, day: null, reviews: [], p: {}, k: {}, c: new Map() });
 /** Verwerk een verschil in de lokale kopie van de spelstand. */
 export function apply(store, patch) {
   for (const [key, v] of Object.entries(patch)) {

@@ -72,3 +72,18 @@ input[type=text] { pointer-events: auto; font: 400 21px var(--title); color: var
 @media (max-height: 800px) { .hud-top { top: 9px; } .score, .phase { padding-top: 5px; padding-bottom: 6px; } .phase .t, .score .money { font-size: 23px; } .phase .l, .score .who { font-size: 13px; line-height: 1.2; } .phase .n { font-size: 16px; } .shade { padding: 88px 18px 10px; } .pick button img { width: 44px; height: 44px; } .pick button { padding: 3px 3px 5px; } .builder { margin-top: 13px; } .builder .pic { min-height: 170px; } .fl { gap: 3px 12px; font-size: 15px; } .fl .b { height: 12px; } .price { margin-top: 9px; } .dish-card img { width: 50px; height: 50px; } .shelf-title { margin: 12px 0 7px; } .panel header h2 { font-size: 27px; } .panel header p { font-size: 15px; } .panel header { padding: 13px 26px 18px; } .panel .body { overscroll-behavior: contain; padding: 24px 26px 16px; } .panel footer { padding-bottom: 18px; } .ware img { width: 62px; height: 62px; }  .btn { padding: 13px 24px 14px; font-size: 19px; } }
 @media (max-width: 1020px) { .shop, .menu { grid-template-columns: 1fr; } .tickets { width: 236px; } .score { min-width: 150px; } }
 .code { letter-spacing: .12em; font-size: 34px; } .invite { display: flex; gap: 12px; margin-bottom: 18px; } .invite input { font: 700 16px var(--text); } .invite .btn { white-space: nowrap; }
+
+/* recensies, timing en bakjes */
+.score .money.secret { font-size: 20px; opacity: .85; }
+.reviews { position: absolute; right: 22px; top: 108px; width: 290px; display: flex; flex-direction: column; gap: 9px; }
+.review { display: flex; gap: 12px; align-items: center; background: var(--cream); border-radius: 17px; padding: 10px 14px; box-shadow: var(--shadow); animation: review 7s both; }
+.review b, .quote b { font: 400 25px/1 var(--title); color: #fff; background: #a9650f; border-radius: 13px; min-width: 45px; padding: 10px 6px; text-align: center; }
+.review.top b { background: var(--good); } .review.low b { background: #b8321f; }
+.review strong, .review span, .review em { display: block; font-size: 15px; line-height: 1.25; } .review em { font-style: normal; color: #1c6b33; font-weight: 800; }
+@keyframes review { 0% { opacity: 0; transform: translateX(30px); } 5%, 92% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+.ticket .who { font-size: 14px; color: #6d4a5c; margin-top: 1px; } .ticket .wish { display: inline-block; background: var(--rose); color: #fff; border-radius: 9px; padding: 1px 9px 2px; font-size: 14px; margin-top: 3px; }
+.prompt .bar.timing { height: 18px; border-radius: 9px; } .prompt .bar u { position: absolute; top: 0; bottom: 0; background: rgba(96, 200, 110, .55); }
+.prompt .bar.timing i { opacity: .55; } .prompt .bar.timing b { width: 5px; margin-left: -2px; border-radius: 3px; }
+.book { margin-top: 13px; background: #fff9ec; border-radius: 16px; box-shadow: inset 0 0 0 2px #f1d9ae; padding: 9px 14px; pointer-events: auto; } .book summary { cursor: pointer; font: 400 18px var(--title); }
+.chips { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px; } .chips button { pointer-events: auto; border: 0; cursor: pointer; border-radius: 12px; padding: 6px 12px 7px; background: #ffe7bd; color: var(--ink); font: 800 14px var(--text); } .chips button.on { background: var(--teal); color: #fff; } .chips button.none:not(.on) { background: #f4ead7; } .chips small { display: block; font-size: 12px; opacity: .8; }
+.quote { display: flex; gap: 10px; align-items: center; margin-top: 8px; font-size: 15px; line-height: 1.25; } .quote b { font-size: 18px; min-width: 34px; padding: 6px 4px; background: rgba(43, 23, 48, .5); }

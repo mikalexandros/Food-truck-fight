@@ -6,7 +6,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
  * De animatie (lopen, dansen, zwaaien, boos zijn) gebeurt in de vertex shader.
  */
 const PART = { torso: 0, head: 1, armL: 2, armR: 3, legL: 4, legR: 5 };
-const SLOT = { skin: 0, shirt: 1, pants: 2, hair: 3, dark: 4, cream: 5, straw: 6 };
+const SLOT = { skin: 0, shirt: 1, pants: 2, hair: 3, dark: 4, cream: 5, straw: 6, white: 7, blush: 8 };
 /** Varianten: 0 = altijd zichtbaar, 1..5 = alleen als de instantie die variant heeft. */
 export const HAT = { none: 0, sombrero: 1, cap: 2 };
 
@@ -16,14 +16,13 @@ function personGeometry() {
     let g = geo.index ? geo.toNonIndexed() : geo;
     g.deleteAttribute('uv');
     g.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(...rot)), new THREE.Vector3(...scale)));
-    g.computeVertexNormals();
     const n = g.attributes.position.count, m = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) { m[i * 3] = part; m[i * 3 + 1] = slot; m[i * 3 + 2] = variant; }
     g.setAttribute('aMeta', new THREE.BufferAttribute(m, 3));
     list.push(g);
   };
-  const cyl = (a, b, h, n = 8) => new THREE.CylinderGeometry(a, b, h, n);
-  const ball = (r, a = 9, b = 7) => new THREE.SphereGeometry(r, a, b);
+  const cyl = (a, b, h, n = 12) => new THREE.CylinderGeometry(a, b, h, n);
+  const ball = (r, a = 12, b = 9) => new THREE.SphereGeometry(r, a, b);
   const box = (...a) => new THREE.BoxGeometry(...a);
   // romp
   add(cyl(0.19, 0.165, 0.5), PART.torso, SLOT.shirt, 0, 0, 1.12, 0, [0, 0.39, 0], [1, 1, 0.72]);
@@ -35,15 +34,21 @@ function personGeometry() {
   add(box(0.27, 0.5, 0.03), PART.torso, SLOT.cream, 4, 0, 0.98, 0.145);            // schort
   add(box(0.17, 0.12, 0.03), PART.torso, SLOT.cream, 4, 0, 1.27, 0.14);
   // hoofd
-  add(ball(0.155, 10, 8), PART.head, SLOT.skin, 0, 0, 1.66, 0, [0, 0, 0], [0.95, 1.08, 0.96]);
+  add(ball(0.155, 18, 13), PART.head, SLOT.skin, 0, 0, 1.66, 0, [0, 0, 0], [0.95, 1.08, 0.96]);
   add(ball(0.028, 5, 4), PART.head, SLOT.skin, 0, 0, 1.645, 0.155);
   for (const s of [-1, 1]) {
-    add(ball(0.021, 6, 5), PART.head, SLOT.dark, 0, 0.056 * s, 1.68, 0.134);
+    add(ball(0.031, 10, 8), PART.head, SLOT.white, 11, 0.056 * s, 1.68, 0.124, [0, 0, 0], [0.9, 1.1, 0.6]);
+    add(ball(0.018, 8, 6), PART.head, SLOT.dark, 11, 0.054 * s, 1.678, 0.139, [0, 0, 0], [1, 1.2, 0.6]);
+    add(new THREE.TorusGeometry(0.042, 0.006, 5, 14), PART.head, SLOT.dark, 9, 0.056 * s, 1.68, 0.15);
+    add(ball(0.026, 8, 6), PART.head, SLOT.blush, 0, 0.088 * s, 1.632, 0.109, [0, 0, 0], [1, 0.7, 0.5]);
     add(box(0.05, 0.012, 0.012), PART.head, SLOT.hair, 0, 0.056 * s, 1.722, 0.14, [0, 0, -0.12 * s]);
     add(ball(0.03, 5, 4), PART.head, SLOT.skin, 0, 0.15 * s, 1.655, 0);
   }
-  add(new THREE.TorusGeometry(0.038, 0.009, 4, 7, Math.PI), PART.head, SLOT.dark, 0, 0, 1.602, 0.139, [-0.25, 0, Math.PI]);
-  add(new THREE.SphereGeometry(0.17, 10, 6, 0, 6.3, 0, 1.45), PART.head, SLOT.hair, 0, 0, 1.685, -0.018, [-0.35, 0, 0], [0.98, 1.05, 1]);
+  add(new THREE.TorusGeometry(0.042, 0.009, 5, 10, Math.PI), PART.head, SLOT.dark, 7, 0, 1.606, 0.139, [-0.25, 0, Math.PI]);
+  add(new THREE.TorusGeometry(0.036, 0.009, 5, 10, Math.PI), PART.head, SLOT.dark, 8, 0, 1.572, 0.134, [0.2, 0, 0]);
+  add(box(0.03, 0.008, 0.01), PART.head, SLOT.dark, 9, 0, 1.685, 0.153);
+  add(new THREE.SphereGeometry(0.158, 14, 8, 0, 6.3, 1.75, 1.2), PART.head, SLOT.hair, 10, 0, 1.655, 0.004, [0.18, 0, 0], [0.98, 1.1, 1]);
+  add(new THREE.SphereGeometry(0.17, 18, 9, 0, 6.3, 0, 1.45), PART.head, SLOT.hair, 0, 0, 1.685, -0.018, [-0.35, 0, 0], [0.98, 1.05, 1]);
   add(ball(0.15, 8, 6), PART.head, SLOT.hair, 5, 0, 1.55, -0.075, [0.15, 0, 0], [1, 1.45, 0.6]);   // lang haar
   add(box(0.1, 0.022, 0.02), PART.head, SLOT.hair, 6, 0, 1.622, 0.15);                              // snor
   // hoeden
@@ -79,9 +84,12 @@ const ANIM_PARS = /* glsl */ `
     float part = aMeta.x, v = aMeta.z;
     bool show = v < .5 || (v < 2.5 && abs(iLook.x - v) < .5)
       || (abs(v-3.)<.5 && hasBit(iLook.y,1.)) || (abs(v-4.)<.5 && hasBit(iLook.y,2.))
-      || (abs(v-5.)<.5 && hasBit(iLook.y,4.)) || (abs(v-6.)<.5 && hasBit(iLook.y,8.));
+      || (abs(v-5.)<.5 && hasBit(iLook.y,4.)) || (abs(v-6.)<.5 && hasBit(iLook.y,8.))
+      || (abs(v-7.)<.5 && iLook.w < .5) || (abs(v-8.)<.5 && iLook.w >= .5)
+      || (abs(v-9.)<.5 && hasBit(iLook.y,16.)) || (abs(v-10.)<.5 && hasBit(iLook.y,32.)) || abs(v-11.)<.5;
     if (!show) { p = vec3(0.); return; }
     float ph = iAnim.x, w = iAnim.y, up = iAnim.z, dn = iAnim.w, ang = iLook.w;
+    if (abs(v-11.)<.5 && fract(uTime*.21 + ph*.37) > .965) p.y = 1.68 + (p.y-1.68)*.12; // knipperen
     float idle = sin(uTime*1.7 + ph*3.);
     float sw = sin(ph) * w;
     float beat = uTime*7.96 + ph;
@@ -133,7 +141,7 @@ export class People {
         .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = normal; vec3 animP = position; animate(animP, objectNormal);')
         .replace('#include <begin_vertex>', `vec3 transformed = animP;
           float sl = aMeta.y;
-          vTint = sl<.5?iSkin: sl<1.5?iShirt: sl<2.5?iPants: sl<3.5?iHair: sl<4.5?vec3(.035,.022,.03): sl<5.5?vec3(.9,.78,.6): vec3(.72,.45,.17);`);
+          vTint = sl<.5?iSkin: sl<1.5?iShirt: sl<2.5?iPants: sl<3.5?iHair: sl<4.5?vec3(.035,.022,.03): sl<5.5?vec3(.9,.78,.6): sl<6.5?vec3(.72,.45,.17): sl<7.5?vec3(.95,.93,.9): mix(iSkin, vec3(.85,.16,.13), .3);`);
       sh.fragmentShader = sh.fragmentShader
         .replace('#include <common>', '#include <common>\nvarying vec3 vTint;')
         .replace('#include <color_fragment>', 'diffuseColor.rgb *= vTint;');
@@ -157,7 +165,7 @@ export class People {
     const p = {
       x: 0, y: 0, z: 0, yaw: 0, scale: 1, phase: Math.random() * 6, walk: 0, up: 0, dance: 0, turn: 0, angry: 0,
       skin: '#c98a5e', shirt: '#d8432f', pants: '#33426b', hair: '#2a1a16', hat: HAT.none,
-      skirt: false, apron: false, longHair: false, moustache: false, ...look,
+      skirt: false, apron: false, longHair: false, moustache: false, glasses: false, beard: false, ...look,
     };
     p.dirty = true;
     this.list.push(p);
@@ -179,7 +187,7 @@ export class People {
       d.position.set(p.x, p.y, p.z); d.rotation.y = p.yaw; d.scale.setScalar(p.scale); d.updateMatrix();
       this.mesh.setMatrixAt(i, d.matrix);
       iAnim.setXYZW(i, p.phase, p.walk, p.up, p.dance);
-      iLook.setXYZW(i, p.hat, (p.skirt ? 1 : 0) + (p.apron ? 2 : 0) + (p.longHair ? 4 : 0) + (p.moustache ? 8 : 0), p.turn, p.angry);
+      iLook.setXYZW(i, p.hat, (p.skirt ? 1 : 0) + (p.apron ? 2 : 0) + (p.longHair ? 4 : 0) + (p.moustache ? 8 : 0) + (p.glasses ? 16 : 0) + (p.beard ? 32 : 0), p.turn, p.angry);
       if (p.dirty) {
         for (const [a, c] of [['iSkin', p.skin], ['iShirt', p.shirt], ['iPants', p.pants], ['iHair', p.hair]]) { col.set(c); this.attrs[a].setXYZ(i, col.r, col.g, col.b); }
         p.dirty = false; recolor = true;
@@ -202,7 +210,7 @@ export function randomLook(rng) {
   const hat = rng() < 0.2 ? HAT.sombrero : rng() < 0.16 ? HAT.cap : HAT.none;
   return {
     skin: rng.pick(SKINS), shirt: rng.pick(SHIRTS), pants: rng.pick(PANTS), hair: rng.pick(HAIR), hat,
-    longHair: female && rng() < 0.85, skirt: female && rng() < 0.55, moustache: !female && rng() < 0.4,
+    longHair: female && rng() < 0.85, skirt: female && rng() < 0.55, moustache: !female && rng() < 0.4, glasses: rng() < 0.2, beard: !female && rng() < 0.28,
     scale: rng.range(0.92, 1.08), phase: rng() * 6,
   };
 }

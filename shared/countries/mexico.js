@@ -54,7 +54,25 @@ export default {
     { name: 'Esquites', ings: ['mais', 'kaas', 'limoen', 'jalapeno', 'koriander'] },
     { name: 'Guacamole bowl', ings: ['avocado', 'tomaat', 'ui', 'limoen', 'koriander'] },
     { name: 'Burrito bowl', ings: ['kip', 'bonen', 'mais', 'avocado', 'tomaat'] },
+    { name: 'Quesadilla de pollo', ings: ['tortilla', 'kip', 'kaas'] },
+    { name: 'Quesadilla de elote', ings: ['tortilla', 'mais', 'kaas'] },
+    { name: 'Taco campesino', ings: ['tortilla', 'kip', 'ui', 'kaas', 'koriander', 'limoen'] },
+    { name: 'Taco tropical', ings: ['tortilla', 'kip', 'mais', 'tomaat', 'limoen'] },
+    { name: 'Taco al fuego', ings: ['tortilla', 'kip', 'jalapeno', 'ui', 'limoen'] },
+    { name: 'Taco surf', ings: ['tortilla', 'avocado', 'tomaat', 'koriander', 'limoen'] },
+    { name: 'Taco ranchero', ings: ['tortilla', 'rund', 'bonen', 'kaas', 'tomaat'] },
+    { name: 'Taco del jardín', ings: ['tortilla', 'mais', 'bonen', 'avocado', 'koriander'] },
+    { name: 'Taco supremo', ings: ['tortilla', 'rund', 'avocado', 'kaas', 'tomaat', 'jalapeno'] },
+    { name: 'Chili con carne', ings: ['rund', 'bonen', 'tomaat', 'ui', 'jalapeno'] },
+    { name: 'Elote loco', ings: ['mais', 'kaas', 'jalapeno', 'limoen'] },
+    { name: 'Pico de gallo', ings: ['tomaat', 'ui', 'koriander', 'limoen', 'jalapeno'] },
+    { name: 'Ensalada Baja', ings: ['avocado', 'mais', 'tomaat', 'koriander', 'limoen'] },
+    { name: 'Pollo verde bowl', ings: ['kip', 'avocado', 'koriander', 'limoen'] },
+    { name: 'Fiesta bowl', ings: ['rund', 'bonen', 'mais', 'kaas', 'avocado', 'tomaat'] },
   ],
+
+  /** Voornamen van bezoekers. */
+  names: ['Rosa', 'Diego', 'Lupita', 'Mateo', 'Carmen', 'Pablo', 'Elena', 'Chucho', 'Frida', 'Santiago', 'Paloma', 'Ramón', 'Marisol', 'Tomás', 'Inés', 'Javier', 'Sofía', 'Ernesto', 'Lola', 'Hugo'],
 
   /** Iedere festivaldag komen de bezoekers vooral uit één streek. */
   regions: [
