@@ -4,7 +4,7 @@ import { stat } from 'node:fs/promises';
 import { extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
-import { Rooms, send } from './room.js';
+import { Rooms, handle } from '../shared/net/room.js';
 
 const DIST = fileURLToPath(new URL('../dist', import.meta.url));
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.woff': 'font/woff', '.png': 'image/png', '.glb': 'model/gltf-binary' };
@@ -31,17 +31,7 @@ export function startServer(port = 8787) {
     ws.on('close', () => ws.seat?.room.leave(ws.seat.side, ws));
     ws.on('message', (raw) => {
       if (--ws.budget < 0) { if (ws.budget < -200) ws.close(4008, 'te veel berichten'); return; }
-      let m; try { m = JSON.parse(raw); } catch { return; }
-      if (!m || typeof m !== 'object') return;
-      if (m.t === 'ping') return send(ws, { t: 'pong' });
-      if (m.t === 'create' || m.t === 'join') {
-        if (ws.seat) return;
-        const room = m.t === 'create' ? rooms.create() : rooms.get(m.code);
-        if (!room) return send(ws, { t: 'error', m: m.t === 'create' ? 'De server is vol. Probeer het later nog eens.' : 'Deze kamer bestaat niet (meer).' });
-        const err = room.join(ws, m.name, typeof m.token === 'string' ? m.token : null); if (err) send(ws, { t: 'error', m: err });
-      } else if (ws.seat && m.t === 'act') ws.seat.room.act(ws.seat.side, m.a);
-      else if (ws.seat && m.t === 'pose') ws.seat.room.pose(ws.seat.side, m.p);
-      else if (ws.seat && m.t === 'leave') { const { room } = ws.seat; if (room.playing) room.close('De andere speler heeft het spel verlaten.'); else { room.leave(ws.seat.side, ws); ws.seat = null; } }
+      handle(rooms, ws, raw);
     });
   });
 
