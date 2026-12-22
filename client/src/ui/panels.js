@@ -106,6 +106,6 @@ export function pausePanel(ctx) {
   const range = (label, value, min, max, step, fn) => h('label.setting', h('span', label), h('input', { type: 'range', min, max, step, value, oninput: (e) => fn(Number(e.target.value)) }));
   return frame({ title: ctx.pauseTitle ?? 'Klik om te spelen', sub: ctx.pauseSub ?? 'De muis bestuurt je blik. Het spel loopt door.', small: true, tone: 'ink' },
     [range('Geluid', ctx.audio.volume, 0, 1, 0.05, (v) => ctx.audio.setVolume(v)), range('Muissnelheid', ctx.me.sensitivity, 0.3, 2.5, 0.1, (v) => ctx.me.setSensitivity(v)),
-      h('div.keys.dark', h('span', h('kbd', 'W A S D'), 'lopen'), h('span', h('kbd', 'Klik'), 'pakken en doen'), h('span', h('kbd', 'Rechts'), 'munt terugleggen'), h('span', h('kbd', 'Tab'), 'menukaart'), h('span', h('kbd', 'Esc'), 'muis vrij'))],
+      h('div.keys.dark', h('span', h('kbd', 'W A S D'), 'lopen'), h('span', h('kbd', 'Klik'), 'pakken en doen'), h('span', h('kbd', 'Rechts'), 'munt terugleggen'), h('span', h('kbd', 'Tab'), 'menukaart'), h('span', h('kbd', 'M'), 'muziek aan/uit'), h('span', h('kbd', 'Esc'), 'muis vrij'))],
     [ctx.session.leave && h('button.btn.plain', { style: { 'margin-right': 'auto' }, onclick: (e) => { const b = e.currentTarget; if (b.dataset.sure) { ctx.session.leave(); location.href = location.pathname; } else { b.dataset.sure = '1'; b.textContent = 'Zeker weten? Stop voor beiden'; } } }, 'Stoppen'), h('button.btn', { onclick: () => ctx.me.lock() }, 'Verder spelen')]);
 }
